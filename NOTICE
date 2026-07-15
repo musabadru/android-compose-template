@@ -1,13 +1,14 @@
 Compose Template
-Copyright 2026
+Copyright (c) 2026 Musa Badru
 
-This project is derived from ImageToolbox (https://github.com/t8rin/ImageToolbox),
-Copyright (c) 2026 T8RIN (Malik Mukhametzyanov), licensed under the Apache License,
-Version 2.0.
+This project is licensed under the MIT License (see LICENSE).
 
-The architectural shell (theming, DI, navigation, DataStore-backed settings, CI) and
-four example feature modules (main, settings, media-picker, help, easter-egg) were kept
-and adapted from that project. All image-editing feature modules and image-processing
-libraries were removed.
+Its architectural shell (theming, DI, navigation, DataStore-backed settings, CI) and
+four example feature modules (main, settings, media-picker, help, easter-egg) were
+adapted from ImageToolbox (https://github.com/t8rin/ImageToolbox) by T8RIN (Malik
+Mukhametzyanov), originally distributed under the Apache License, Version 2.0. All
+image-editing feature modules and image-processing libraries were removed.
 
-See LICENSE for the full text of the Apache License, Version 2.0.
+The Gradle Wrapper scripts (gradlew, gradlew.bat) are distributed by the Gradle
+project under the Apache License, Version 2.0, and are unaffected by the license
+above.

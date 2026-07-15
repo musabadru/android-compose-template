@@ -5,9 +5,9 @@ app (dynamic theming, DI, navigation, DataStore-backed settings, CI) with all of
 image-editing-specific functionality stripped out.
 
 This template started life as [ImageToolbox](https://github.com/t8rin/ImageToolbox) by
-[T8RIN](https://github.com/t8rin) (Apache-2.0). Its ~60 feature modules and image-processing
-libraries were removed, keeping only the architectural shell and four example feature modules.
-See [LICENSE](LICENSE) and [NOTICE](NOTICE) for full attribution.
+[T8RIN](https://github.com/t8rin). Its ~60 feature modules and image-processing libraries were
+removed, keeping only the architectural shell and four example feature modules. See
+[NOTICE](NOTICE) for attribution.
 
 ## What's included
 
@@ -65,4 +65,4 @@ missing EOF newlines) that predate this template and weren't introduced by the s
 
 ## License
 
-Apache License 2.0 — see [LICENSE](LICENSE) and [NOTICE](NOTICE).
+MIT License — see [LICENSE](LICENSE) and [NOTICE](NOTICE).
