@@ -5,7 +5,7 @@ plugins {
     alias(libs.plugins.image.toolbox.compose)
 }
 
-android.namespace = "com.t8rin.imagetoolbox.core.settings"
+android.namespace = "com.template.compose.core.settings"
 
 dependencies {
     implementation(libs.datastore.preferences.android)

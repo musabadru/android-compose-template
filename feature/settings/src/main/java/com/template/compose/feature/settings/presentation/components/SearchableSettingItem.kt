@@ -1,0 +1,87 @@
+
+package com.template.compose.feature.settings.presentation.components
+
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.material3.Icon
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.derivedStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Shape
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import com.template.compose.core.settings.presentation.model.IconShape
+import com.template.compose.core.settings.presentation.model.Setting
+import com.template.compose.core.settings.presentation.model.SettingsGroup
+import com.template.compose.core.settings.presentation.provider.LocalSettingsState
+import com.template.compose.core.ui.utils.provider.ProvideContainerDefaults
+import com.template.compose.core.ui.widget.icon_shape.IconShapeContainer
+import com.template.compose.core.ui.widget.modifier.ShapeDefaults
+import com.template.compose.core.ui.widget.modifier.container
+import com.template.compose.feature.settings.presentation.screenLogic.SettingsComponent
+
+@Composable
+internal fun SearchableSettingItem(
+    modifier: Modifier = Modifier,
+    group: SettingsGroup,
+    setting: Setting,
+    shape: Shape,
+    component: SettingsComponent
+) {
+    Column(
+        modifier = modifier.container(
+            resultPadding = 0.dp,
+            shape = shape
+        )
+    ) {
+        val settingState = LocalSettingsState.current
+        val iconShape = remember(settingState.iconShape) {
+            derivedStateOf {
+                settingState.iconShape?.takeOrElseFrom(IconShape.entries)
+            }
+        }.value
+
+        Row(
+            modifier = Modifier.padding(8.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            IconShapeContainer(
+                iconShape = iconShape?.copy(
+                    iconSize = 16.dp
+                )
+            ) {
+                Icon(
+                    imageVector = group.icon,
+                    contentDescription = null,
+                    modifier = Modifier.size(16.dp)
+                )
+            }
+            Spacer(Modifier.width(8.dp))
+            Text(
+                text = stringResource(id = group.titleId),
+                fontSize = 12.sp
+            )
+        }
+        val itemShape = when (setting) {
+            is Setting.ImagePickerMode -> null
+            is Setting.NightMode -> null
+            else -> ShapeDefaults.small
+        }
+        ProvideContainerDefaults(itemShape) {
+            SettingItem(
+                setting = setting,
+                component = component
+            )
+        }
+        Spacer(Modifier.height(8.dp))
+    }
+}

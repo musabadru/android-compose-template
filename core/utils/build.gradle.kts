@@ -5,7 +5,7 @@ plugins {
     alias(libs.plugins.image.toolbox.hilt)
 }
 
-android.namespace = "com.t8rin.imagetoolbox.core.utils"
+android.namespace = "com.template.compose.core.utils"
 
 dependencies {
     implementation(projects.core.domain)

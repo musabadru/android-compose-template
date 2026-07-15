@@ -1,0 +1,305 @@
+
+package com.template.compose.core.data.image
+
+import android.content.Context
+import android.content.Intent
+import android.graphics.Bitmap
+import android.net.Uri
+import android.webkit.MimeTypeMap
+import androidx.core.content.FileProvider
+import androidx.core.net.toUri
+import com.template.compose.core.data.saving.io.FileWriteable
+import com.template.compose.core.data.saving.io.UriReadable
+import com.template.compose.core.domain.PDF
+import com.template.compose.core.domain.coroutines.DispatchersHolder
+import com.template.compose.core.domain.history.AppHistoryRepository
+import com.template.compose.core.domain.image.ImageCompressor
+import com.template.compose.core.domain.image.ImageGetter
+import com.template.compose.core.domain.image.ImageShareProvider
+import com.template.compose.core.domain.image.ShareProvider
+import com.template.compose.core.domain.image.model.ImageInfo
+import com.template.compose.core.domain.model.MimeType
+import com.template.compose.core.domain.model.toMimeType
+import com.template.compose.core.domain.resource.ResourceManager
+import com.template.compose.core.domain.saving.FilenameCreator
+import com.template.compose.core.domain.saving.io.Writeable
+import com.template.compose.core.domain.saving.io.use
+import com.template.compose.core.domain.saving.model.ImageSaveTarget
+import com.template.compose.core.domain.utils.runSuspendCatching
+import com.template.compose.core.resources.R
+import com.template.compose.core.utils.fileSize
+import com.template.compose.core.utils.makeLog
+import dagger.Lazy
+import dagger.hilt.android.qualifiers.ApplicationContext
+import kotlinx.coroutines.withContext
+import java.io.File
+import javax.inject.Inject
+import kotlin.random.Random
+
+internal class AndroidShareProvider @Inject constructor(
+    @ApplicationContext private val context: Context,
+    private val imageGetter: ImageGetter<Bitmap>,
+    private val imageCompressor: ImageCompressor<Bitmap>,
+    private val filenameCreator: Lazy<FilenameCreator>,
+    private val appHistoryRepository: AppHistoryRepository,
+    resourceManager: ResourceManager,
+    dispatchersHolder: DispatchersHolder
+) : DispatchersHolder by dispatchersHolder,
+    ResourceManager by resourceManager,
+    ShareProvider, ImageShareProvider<Bitmap> {
+
+    override suspend fun shareImages(
+        uris: List<String>,
+        imageLoader: suspend (String) -> Pair<Bitmap, ImageInfo>?,
+        onProgressChange: (Int) -> Unit
+    ) = withContext(ioDispatcher) {
+        val cachedUris = uris.mapIndexedNotNull { index, uri ->
+            imageLoader(uri)?.let { (image, imageInfo) ->
+                cacheImage(
+                    image = image,
+                    imageInfo = imageInfo
+                )?.also {
+                    onProgressChange(index + 1)
+                }
+            }
+        }
+        onProgressChange(-1)
+        shareUris(cachedUris)
+    }
+
+    override suspend fun cacheImage(
+        image: Bitmap,
+        imageInfo: ImageInfo,
+        filename: String?
+    ): String? = withContext(ioDispatcher) {
+        runSuspendCatching {
+            val saveTarget = ImageSaveTarget(
+                imageInfo = imageInfo,
+                originalUri = imageInfo.originalUri ?: "share",
+                sequenceNumber = null,
+                data = byteArrayOf()
+            )
+
+            val realFilename = filename ?: filenameCreator.get().constructImageFilename(saveTarget)
+            val byteArray = imageCompressor.compressAndTransform(image, imageInfo)
+
+            cacheByteArray(
+                byteArray = byteArray,
+                filename = realFilename
+            )
+        }.getOrNull()
+    }
+
+    override suspend fun shareImage(
+        imageInfo: ImageInfo,
+        image: Bitmap,
+        onComplete: () -> Unit
+    ) = withContext(ioDispatcher) {
+        cacheImage(
+            image = image,
+            imageInfo = imageInfo
+        )?.let {
+            shareUri(
+                uri = it,
+                type = imageInfo.imageFormat.mimeType,
+                onComplete = {}
+            )
+        }
+        onComplete()
+    }
+
+    override suspend fun shareUri(
+        uri: String,
+        type: MimeType.Single?,
+        onComplete: () -> Unit
+    ) {
+        withContext(defaultDispatcher) {
+            runSuspendCatching {
+                shareUriImpl(
+                    uri = uri,
+                    type = type
+                )
+                onComplete()
+            }.onFailure {
+                val newUri = cacheData(
+                    writeData = {
+                        UriReadable(
+                            uri = uri.toUri(),
+                            context = context
+                        ).copyTo(it)
+                    },
+                    filename = filenameCreator.get()
+                        .constructRandomFilename(
+                            extension = imageGetter.getExtension(uri) ?: ""
+                        )
+                )
+                shareUriImpl(
+                    uri = newUri ?: return@onFailure,
+                    type = type
+                )
+                onComplete()
+            }
+        }
+    }
+
+    private fun shareUriImpl(
+        uri: String,
+        type: MimeType.Single?
+    ) {
+        val mimeType = type ?: MimeTypeMap.getSingleton()
+            .getMimeTypeFromExtension(
+                imageGetter.getExtension(uri)
+            )?.toMimeType() ?: MimeType.All
+
+        val sendIntent = Intent(Intent.ACTION_SEND).apply {
+            putExtra(Intent.EXTRA_STREAM, uri.toUri())
+            addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+            addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+            this.type = mimeType.entry
+        }
+        val shareIntent = Intent.createChooser(sendIntent, getString(R.string.share))
+        shareIntent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        context.startActivity(shareIntent)
+    }
+
+    override suspend fun shareUris(
+        uris: List<String>
+    ) = shareImageUris(uris.map { it.toUri() })
+
+    private suspend fun shareImageUris(
+        uris: List<Uri>
+    ) = withContext(defaultDispatcher) {
+        if (uris.isEmpty()) return@withContext
+
+        val sendIntent = Intent(Intent.ACTION_SEND_MULTIPLE).apply {
+            putParcelableArrayListExtra(Intent.EXTRA_STREAM, ArrayList(uris))
+            addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+            addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+            val mimeType = MimeTypeMap.getSingleton()
+                .getMimeTypeFromExtension(
+                    imageGetter.getExtension(uris.first().toString())
+                ) ?: "*/*"
+
+            type = mimeType.makeLog("shareImageUris")
+        }
+        val shareIntent = Intent.createChooser(sendIntent, getString(R.string.share))
+        shareIntent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        context.startActivity(shareIntent)
+    }
+
+    override suspend fun cacheByteArray(
+        byteArray: ByteArray,
+        filename: String
+    ): String? = withContext(ioDispatcher) {
+        cacheData(
+            writeData = { it.writeBytes(byteArray) },
+            filename = filename,
+        )
+    }
+
+    override suspend fun shareByteArray(
+        byteArray: ByteArray,
+        filename: String,
+        onComplete: () -> Unit
+    ) = withContext(ioDispatcher) {
+        shareData(
+            writeData = { it.writeBytes(byteArray) },
+            filename = filename,
+            onComplete = {}
+        )
+        onComplete()
+    }
+
+    override suspend fun cacheData(
+        filename: String,
+        writeData: suspend (Writeable) -> Unit
+    ): String? = withContext(ioDispatcher) {
+        runSuspendCatching {
+            cacheDataOrThrow(
+                filename = filename,
+                writeData = writeData
+            )
+        }.onFailure { it.makeLog("cacheData") }.getOrNull()
+    }
+
+    override suspend fun cacheDataOrThrow(
+        filename: String,
+        writeData: suspend (Writeable) -> Unit
+    ): String = withContext(ioDispatcher) {
+        val imagesFolder = if (filename.startsWith("temp.")) {
+            File(context.cacheDir, "temp")
+        } else if (filename.startsWith(PDF)) {
+            File(context.cacheDir, "$PDF${Random.nextInt()}")
+        } else {
+            File(context.cacheDir, "cache/${Random.nextInt()}")
+        }
+
+        imagesFolder.mkdirs()
+        val file = File(imagesFolder, filename.removePrefix(PDF))
+        FileWriteable(file).use {
+            writeData(it)
+        }
+
+        FileProvider.getUriForFile(
+            context,
+            getString(R.string.file_provider),
+            file
+        ).also { uri ->
+            runCatching {
+                context.grantUriPermission(
+                    context.packageName,
+                    uri,
+                    Intent.FLAG_GRANT_WRITE_URI_PERMISSION or Intent.FLAG_GRANT_READ_URI_PERMISSION
+                )
+            }
+        }.toString().also { uri ->
+            if (filename.startsWith(PDF)) {
+                appHistoryRepository.registerSuccessfulSave(
+                    savedBytes = uri.toUri().fileSize() ?: 0,
+                    savedFormat = "PDF"
+                )
+            }
+        }
+    }
+
+    override suspend fun shareData(
+        writeData: suspend (Writeable) -> Unit,
+        filename: String,
+        onComplete: () -> Unit
+    ) = withContext(ioDispatcher) {
+        cacheData(
+            writeData = writeData,
+            filename = filename
+        )?.let {
+            val mimeType = MimeTypeMap.getSingleton()
+                .getMimeTypeFromExtension(
+                    imageGetter.getExtension(it)
+                )?.toMimeType() ?: MimeType.All
+
+            shareUri(
+                uri = it,
+                type = mimeType,
+                onComplete = {}
+            )
+        }
+
+        onComplete()
+    }
+
+    override fun shareText(
+        value: String,
+        onComplete: () -> Unit
+    ) {
+        val sendIntent = Intent().apply {
+            action = Intent.ACTION_SEND
+            type = "text/plain"
+            putExtra(Intent.EXTRA_TEXT, value)
+        }
+        val shareIntent = Intent.createChooser(sendIntent, getString(R.string.share))
+        shareIntent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        context.startActivity(shareIntent)
+
+        onComplete()
+    }
+
+}

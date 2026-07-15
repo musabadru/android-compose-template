@@ -1,6 +1,6 @@
 
 import com.android.build.api.dsl.LibraryExtension
-import com.t8rin.imagetoolbox.configureCompose
+import com.template.compose.configureCompose
 import org.gradle.api.Plugin
 import org.gradle.api.Project
 import org.gradle.kotlin.dsl.apply

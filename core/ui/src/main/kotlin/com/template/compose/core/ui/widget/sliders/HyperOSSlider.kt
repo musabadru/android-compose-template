@@ -1,0 +1,167 @@
+
+package com.template.compose.core.ui.widget.sliders
+
+import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.SwitchDefaults
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.unit.dp
+import com.template.compose.core.resources.utils.compositeOverSafe
+import com.template.compose.core.settings.presentation.provider.LocalSettingsState
+import com.template.compose.core.ui.theme.blend
+import com.template.compose.core.ui.theme.outlineVariant
+import com.template.compose.core.ui.theme.takeColorFromScheme
+import com.template.compose.core.ui.utils.provider.SafeLocalContainerColor
+import com.template.compose.core.ui.widget.modifier.AutoCircleShape
+import com.template.compose.core.ui.widget.modifier.container
+import com.template.compose.core.ui.widget.sliders.custom_slider.CustomRangeSlider
+import com.template.compose.core.ui.widget.sliders.custom_slider.CustomSlider
+import com.template.compose.core.ui.widget.sliders.custom_slider.CustomSliderDefaults
+import androidx.compose.material3.SliderColors as M3SliderColors
+import androidx.compose.material3.SliderDefaults as M3Defaults
+
+@Composable
+fun HyperOSSlider(
+    value: Float,
+    onValueChange: (Float) -> Unit,
+    modifier: Modifier = Modifier,
+    enabled: Boolean = true,
+    interactionSource: MutableInteractionSource? = null,
+    onValueChangeFinished: (() -> Unit)? = null,
+    valueRange: ClosedFloatingPointRange<Float> = 0f..1f,
+    colors: M3SliderColors = M3Defaults.colors(),
+    steps: Int = 0,
+    drawContainer: Boolean = true
+) {
+    val interactionSource = interactionSource ?: remember { MutableInteractionSource() }
+    val shape = AutoCircleShape()
+    val settingsState = LocalSettingsState.current
+    val sliderColors = colors.toCustom()
+
+    CustomSlider(
+        value = value,
+        onValueChange = onValueChange,
+        modifier = modifier,
+        enabled = enabled,
+        onValueChangeFinished = onValueChangeFinished,
+        colors = sliderColors,
+        interactionSource = interactionSource,
+        steps = steps,
+        thumb = {},
+        track = { sliderState ->
+            CustomSliderDefaults.Track(
+                colors = sliderColors,
+                enabled = enabled,
+                sliderState = sliderState,
+                trackHeight = 30.dp,
+                modifier = Modifier.then(
+                    if (drawContainer) {
+                        Modifier.container(
+                            shape = shape,
+                            autoShadowElevation = animateDpAsState(
+                                if (settingsState.drawSliderShadows) 1.dp else 0.dp
+                            ).value,
+                            resultPadding = 0.dp,
+                            borderColor = MaterialTheme.colorScheme.outlineVariant(
+                                luminance = 0.1f,
+                                onTopOf = SwitchDefaults.colors().disabledCheckedTrackColor
+                            ).copy(0.3f),
+                            color = SafeLocalContainerColor
+                                .copy(0.3f)
+                                .compositeOverSafe(
+                                    takeColorFromScheme {
+                                        if (it) tertiaryContainer
+                                            .blend(secondaryContainer, 0.5f)
+                                            .copy(0.1f)
+                                        else secondaryContainer
+                                            .blend(tertiaryContainer, 0.3f)
+                                            .copy(0.2f)
+                                    }
+                                )
+                                .copy(sliderColors.activeTrackColor.alpha),
+                            composeColorOnTopOfBackground = false
+                        )
+                    } else Modifier
+                ),
+                strokeCap = StrokeCap.Butt
+            )
+        },
+        valueRange = valueRange
+    )
+}
+
+@Composable
+fun HyperOSRangeSlider(
+    value: ClosedFloatingPointRange<Float>,
+    onValueChange: (ClosedFloatingPointRange<Float>) -> Unit,
+    modifier: Modifier = Modifier,
+    enabled: Boolean = true,
+    startInteractionSource: MutableInteractionSource = remember { MutableInteractionSource() },
+    endInteractionSource: MutableInteractionSource = remember { MutableInteractionSource() },
+    onValueChangeFinished: (() -> Unit)? = null,
+    valueRange: ClosedFloatingPointRange<Float> = 0f..1f,
+    colors: M3SliderColors = M3Defaults.colors(),
+    steps: Int = 0,
+    drawContainer: Boolean = true,
+) {
+    val shape = AutoCircleShape()
+    val settingsState = LocalSettingsState.current
+    val sliderColors = colors.toCustom()
+
+    CustomRangeSlider(
+        value = value,
+        onValueChange = onValueChange,
+        modifier = modifier,
+        enabled = enabled,
+        onValueChangeFinished = onValueChangeFinished,
+        colors = sliderColors,
+        startInteractionSource = startInteractionSource,
+        endInteractionSource = endInteractionSource,
+        steps = steps,
+        startThumb = {},
+        endThumb = {},
+        track = { rangeSliderState ->
+            CustomSliderDefaults.Track(
+                colors = sliderColors,
+                enabled = enabled,
+                rangeSliderState = rangeSliderState,
+                trackHeight = 30.dp,
+                modifier = Modifier.then(
+                    if (drawContainer) {
+                        Modifier.container(
+                            shape = shape,
+                            autoShadowElevation = animateDpAsState(
+                                if (settingsState.drawSliderShadows) 1.dp else 0.dp
+                            ).value,
+                            resultPadding = 0.dp,
+                            borderColor = MaterialTheme.colorScheme.outlineVariant(
+                                luminance = 0.1f,
+                                onTopOf = SwitchDefaults.colors().disabledCheckedTrackColor
+                            ).copy(0.3f),
+                            color = SafeLocalContainerColor
+                                .copy(0.3f)
+                                .compositeOverSafe(
+                                    takeColorFromScheme {
+                                        if (it) tertiaryContainer
+                                            .blend(secondaryContainer, 0.5f)
+                                            .copy(0.1f)
+                                        else secondaryContainer
+                                            .blend(tertiaryContainer, 0.3f)
+                                            .copy(0.2f)
+                                    }
+                                )
+                                .copy(sliderColors.activeTrackColor.alpha),
+                            composeColorOnTopOfBackground = false
+                        )
+                    } else Modifier
+                ),
+                strokeCap = StrokeCap.Butt
+            )
+        },
+        valueRange = valueRange
+    )
+}

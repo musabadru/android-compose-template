@@ -1,0 +1,119 @@
+
+package com.template.compose.core.data.image
+
+import android.graphics.Bitmap
+import android.os.Build
+import com.template.compose.core.domain.coroutines.DispatchersHolder
+import com.template.compose.core.domain.image.ImageCompressor
+import com.template.compose.core.domain.image.ImageGetter
+import com.template.compose.core.domain.image.ImagePreviewCreator
+import com.template.compose.core.domain.image.ImageScaler
+import com.template.compose.core.domain.image.ImageTransformer
+import com.template.compose.core.domain.image.model.ImageInfo
+import com.template.compose.core.domain.image.model.ResizeType
+import com.template.compose.core.domain.transformation.Transformation
+import com.template.compose.core.settings.domain.SettingsProvider
+import kotlinx.coroutines.ensureActive
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import javax.inject.Inject
+import kotlin.math.roundToInt
+
+internal class AndroidImagePreviewCreator @Inject constructor(
+    private val imageCompressor: ImageCompressor<Bitmap>,
+    private val imageGetter: ImageGetter<Bitmap>,
+    private val imageTransformer: ImageTransformer<Bitmap>,
+    private val imageScaler: ImageScaler<Bitmap>,
+    settingsProvider: SettingsProvider,
+    dispatchersHolder: DispatchersHolder
+) : DispatchersHolder by dispatchersHolder, ImagePreviewCreator<Bitmap> {
+
+    private val _settingsState = settingsProvider.settingsState
+    private val settingsState get() = _settingsState.value
+
+    override suspend fun createPreview(
+        image: Bitmap,
+        imageInfo: ImageInfo,
+        transformations: List<Transformation<Bitmap>>,
+        onGetByteCount: (Int) -> Unit
+    ): Bitmap? = withContext(defaultDispatcher) {
+        launch(encodingDispatcher) {
+            onGetByteCount(0)
+            ensureActive()
+            onGetByteCount(
+                imageCompressor.calculateImageSize(
+                    image = image,
+                    imageInfo = imageInfo
+                ).toInt()
+            )
+        }
+
+        if (!settingsState.generatePreviews) return@withContext null
+
+        if (imageInfo.height == 0 || imageInfo.width == 0) return@withContext image
+
+        ensureActive()
+        val shouldTransform = transformations.isNotEmpty()
+                || (imageInfo.width != image.width)
+                || (imageInfo.height != image.height)
+                || !imageInfo.quality.isDefault()
+                || (imageInfo.rotationDegrees != 0f)
+                || imageInfo.isFlipped
+
+        val targetImage = if (shouldTransform) {
+            var width = imageInfo.width
+            var height = imageInfo.height
+
+            var scaleFactor = 1f
+            while (height * width * 4 > SMALL_SIZE) {
+                height = (height * 0.85f).roundToInt()
+                width = (width * 0.85f).roundToInt()
+                scaleFactor *= 0.85f
+            }
+            ensureActive()
+            val bytes = imageCompressor.compressAndTransform(
+                image = image,
+                imageInfo = imageInfo.copy(
+                    width = width,
+                    height = height,
+                    resizeType = if (imageInfo.resizeType is ResizeType.CenterCrop) {
+                        (imageInfo.resizeType as ResizeType.CenterCrop).copy(scaleFactor = scaleFactor)
+                    } else imageInfo.resizeType
+                ),
+                onImageReadyToCompressInterceptor = {
+                    ensureActive()
+                    imageTransformer.transform(
+                        image = it,
+                        transformations = transformations
+                    ) ?: it
+                }
+            )
+
+            ensureActive()
+            imageGetter.getImage(bytes) ?: image
+        } else {
+            image
+        }
+
+        ensureActive()
+        imageScaler.scaleUntilCanShow(targetImage)
+    }
+
+    override fun canShow(image: Bitmap?): Boolean = image?.run { size() <= BIG_SIZE } ?: false
+
+    private val Bitmap.configSize: Int
+        get() = when (config) {
+            Bitmap.Config.RGB_565 -> 2
+            else -> {
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                    if (config == Bitmap.Config.RGBA_F16) 8 else 4
+                } else 4
+            }
+        }
+
+    private fun Bitmap.size(): Int = width * height * configSize
+
+}
+
+private const val SMALL_SIZE = 1500 * 1500 * 3
+private const val BIG_SIZE = 3096 * 3096 * 4

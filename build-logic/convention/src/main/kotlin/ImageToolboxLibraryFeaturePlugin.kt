@@ -1,15 +1,15 @@
 
-import com.t8rin.imagetoolbox.configureDetekt
-import com.t8rin.imagetoolbox.core
-import com.t8rin.imagetoolbox.crash
-import com.t8rin.imagetoolbox.data
-import com.t8rin.imagetoolbox.di
-import com.t8rin.imagetoolbox.domain
-import com.t8rin.imagetoolbox.implementation
-import com.t8rin.imagetoolbox.projects
-import com.t8rin.imagetoolbox.resources
-import com.t8rin.imagetoolbox.settings
-import com.t8rin.imagetoolbox.ui
+import com.template.compose.configureDetekt
+import com.template.compose.core
+import com.template.compose.crash
+import com.template.compose.data
+import com.template.compose.di
+import com.template.compose.domain
+import com.template.compose.implementation
+import com.template.compose.projects
+import com.template.compose.resources
+import com.template.compose.settings
+import com.template.compose.ui
 import io.gitlab.arturbosch.detekt.extensions.DetektExtension
 import org.gradle.api.Plugin
 import org.gradle.api.Project

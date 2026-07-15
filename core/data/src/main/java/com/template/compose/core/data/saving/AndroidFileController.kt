@@ -1,0 +1,605 @@
+
+package com.template.compose.core.data.saving
+
+import android.content.ClipData
+import android.content.ClipboardManager
+import android.content.Context
+import android.media.MediaScannerConnection
+import android.net.Uri
+import androidx.core.content.getSystemService
+import androidx.core.net.toUri
+import androidx.datastore.core.DataStore
+import androidx.datastore.preferences.core.Preferences
+import androidx.datastore.preferences.core.edit
+import androidx.datastore.preferences.core.stringPreferencesKey
+import androidx.documentfile.provider.DocumentFile
+import coil3.ImageLoader
+import com.t8rin.exif.ExifInterface
+import com.template.compose.core.data.coil.remove
+import com.template.compose.core.data.image.toMetadata
+import com.template.compose.core.data.saving.io.UriReadable
+import com.template.compose.core.data.saving.io.UriWriteable
+import com.template.compose.core.data.utils.cacheSize
+import com.template.compose.core.data.utils.clearCache
+import com.template.compose.core.data.utils.isExternalStorageWritable
+import com.template.compose.core.data.utils.openFileDescriptor
+import com.template.compose.core.domain.coroutines.AppScope
+import com.template.compose.core.domain.coroutines.DispatchersHolder
+import com.template.compose.core.domain.history.AppHistoryRepository
+import com.template.compose.core.domain.image.Metadata
+import com.template.compose.core.domain.image.ShareProvider
+import com.template.compose.core.domain.image.clearAllAttributes
+import com.template.compose.core.domain.image.copyTo
+import com.template.compose.core.domain.image.model.MetadataTag
+import com.template.compose.core.domain.image.readOnly
+import com.template.compose.core.domain.json.JsonParser
+import com.template.compose.core.domain.resource.ResourceManager
+import com.template.compose.core.domain.saving.FileController
+import com.template.compose.core.domain.saving.FilenameCreator
+import com.template.compose.core.domain.saving.io.Writeable
+import com.template.compose.core.domain.saving.io.use
+import com.template.compose.core.domain.saving.model.ImageSaveTarget
+import com.template.compose.core.domain.saving.model.SaveResult
+import com.template.compose.core.domain.saving.model.SaveTarget
+import com.template.compose.core.domain.utils.FileMode
+import com.template.compose.core.domain.utils.runSuspendCatching
+import com.template.compose.core.resources.R
+import com.template.compose.core.settings.domain.SettingsManager
+import com.template.compose.core.settings.domain.model.CopyToClipboardMode
+import com.template.compose.core.settings.domain.model.FilenameBehavior
+import com.template.compose.core.settings.domain.model.OneTimeSaveLocation
+import com.template.compose.core.utils.UriReplacements
+import com.template.compose.core.utils.fileSize
+import com.template.compose.core.utils.filename
+import com.template.compose.core.utils.getPath
+import com.template.compose.core.utils.listFilesInDirectory
+import com.template.compose.core.utils.listFilesInDirectoryProgressive
+import com.template.compose.core.utils.makeLog
+import com.template.compose.core.utils.tryExtractOriginal
+import com.template.compose.core.utils.uiPath
+import dagger.hilt.android.qualifiers.ApplicationContext
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.flowOn
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import java.io.FileOutputStream
+import javax.inject.Inject
+import kotlin.reflect.KClass
+
+
+internal class AndroidFileController @Inject constructor(
+    @ApplicationContext private val context: Context,
+    private val settingsManager: SettingsManager,
+    private val shareProvider: ShareProvider,
+    private val filenameCreator: FilenameCreator,
+    private val jsonParser: JsonParser,
+    private val appHistoryRepository: AppHistoryRepository,
+    private val appScope: AppScope,
+    private val originalFileDeletionHelper: OriginalFileDeletionHelper,
+    private val dataStore: DataStore<Preferences>,
+    private val imageLoader: ImageLoader,
+    dispatchersHolder: DispatchersHolder,
+    resourceManager: ResourceManager,
+) : DispatchersHolder by dispatchersHolder,
+    ResourceManager by resourceManager,
+    FileController {
+
+    private val _settingsState = settingsManager.settingsState
+    private val settingsState get() = _settingsState.value
+
+    override fun getSize(uri: String): Long? = uri.toUri().fileSize()
+
+    override val defaultSavingPath: String
+        get() = settingsState.saveFolderUri.getPath(context)
+
+    override suspend fun save(
+        saveTarget: SaveTarget,
+        keepOriginalMetadata: Boolean,
+        oneTimeSaveLocationUri: String?,
+    ): SaveResult {
+        val result = saveImpl(
+            saveTarget = saveTarget,
+            keepOriginalMetadata = keepOriginalMetadata,
+            oneTimeSaveLocationUri = oneTimeSaveLocationUri
+        )
+
+        Triple(
+            first = result,
+            second = keepOriginalMetadata,
+            third = oneTimeSaveLocationUri
+        ).makeLog("File Controller save")
+
+        if (result is SaveResult.Success) {
+            appHistoryRepository.registerSuccessfulSave(
+                savedBytes = result.savedBytes,
+                savedFormat = if (saveTarget is ImageSaveTarget) {
+                    saveTarget.imageFormat.title
+                } else {
+                    saveTarget.extension
+                }
+            )
+        }
+
+        return result
+    }
+
+    private suspend fun saveImpl(
+        saveTarget: SaveTarget,
+        keepOriginalMetadata: Boolean,
+        oneTimeSaveLocationUri: String?,
+    ): SaveResult = withContext(ioDispatcher) {
+        if (!context.isExternalStorageWritable()) {
+            return@withContext SaveResult.Error.MissingPermissions
+        }
+
+        val shouldKeepMetadata = keepOriginalMetadata && !settingsState.isAlwaysClearExif
+        val data = if (saveTarget is ImageSaveTarget && saveTarget.readFromUriInsteadOfData) {
+            readBytes(saveTarget.originalUri)
+        } else {
+            saveTarget.data
+        }
+
+        val savingPath = oneTimeSaveLocationUri?.getPath(context) ?: defaultSavingPath
+
+        runSuspendCatching {
+            if (settingsState.copyToClipboardMode is CopyToClipboardMode.Enabled) {
+                val clipboardManager = context.getSystemService<ClipboardManager>()
+
+                shareProvider.cacheByteArray(
+                    byteArray = data,
+                    filename = filenameCreator.constructRandomFilename(saveTarget.extension)
+                )?.toUri()?.let { uri ->
+                    clipboardManager?.setPrimaryClip(
+                        ClipData.newUri(
+                            context.contentResolver,
+                            "IMAGE",
+                            uri
+                        )
+                    )
+                }
+            }
+
+            if (settingsState.copyToClipboardMode is CopyToClipboardMode.Enabled.WithoutSaving) {
+                return@withContext SaveResult.Success(
+                    message = getString(R.string.copied),
+                    savingPath = savingPath,
+                    savedBytes = data.size.toLong()
+                )
+            }
+
+            val originalUri = UriReplacements.resolve(saveTarget.originalUri.toUri())
+
+            if (saveTarget is ImageSaveTarget && saveTarget.canSkipIfLarger && settingsState.allowSkipIfLarger) {
+                val originalSize = originalUri.fileSize()
+                val newSize = data.size
+
+                if (originalSize != null && newSize > originalSize) {
+                    return@withContext SaveResult.Skipped(saveTarget.originalUri)
+                }
+            }
+
+            if (settingsState.filenameBehavior is FilenameBehavior.Overwrite) {
+                val providedMetadata = (saveTarget as? ImageSaveTarget)
+                    ?.metadata
+                    ?.takeUnless { settingsState.isAlwaysClearExif }
+                val targetMetadata = if (shouldKeepMetadata) {
+                    readMetadata(originalUri.toString()) ?: providedMetadata
+                } else {
+                    providedMetadata
+                }
+
+                val parcel = runCatching {
+                    if (originalUri == Uri.EMPTY) throw IllegalStateException()
+
+                    context.openFileDescriptor(
+                        uri = originalUri,
+                        mode = FileMode.WriteTruncate
+                    )
+                }.getOrNull()
+
+                if (parcel == null) {
+                    settingsManager.setImagePickerMode(FILE_EXPLORER_PICKER_MODE)
+                    return@withContext SaveResult.Error.Exception(
+                        Throwable(getString(R.string.overwrite_file_requirements))
+                    )
+                }
+
+                parcel.use {
+                    FileOutputStream(parcel.fileDescriptor).use { out ->
+                        out.write(data)
+
+                        copyMetadata(
+                            initialExif = targetMetadata,
+                            fileUri = originalUri,
+                            keepOriginalMetadata = shouldKeepMetadata,
+                            originalUri = originalUri
+                        )
+                    }
+
+                    imageLoader.apply {
+                        memoryCache?.remove(originalUri.toString())
+                        diskCache?.remove(originalUri.toString())
+                    }
+
+                    return@withContext SaveResult.Success(
+                        message = getString(
+                            R.string.saved_to_original,
+                            originalUri.filename(context).toString()
+                        ),
+                        isOverwritten = true,
+                        savingPath = savingPath,
+                        savedBytes = data.size.toLong()
+                    )
+                }
+            } else {
+                val documentFile: DocumentFile?
+                val treeUri = (oneTimeSaveLocationUri ?: settingsState.saveFolderUri).takeIf {
+                    !it.isNullOrEmpty()
+                }
+
+                if (treeUri != null) {
+                    documentFile = runCatching {
+                        treeUri.toUri().let {
+                            if (DocumentFile.isDocumentUri(context, it)) {
+                                DocumentFile.fromSingleUri(context, it)
+                            } else DocumentFile.fromTreeUri(context, it)
+                        }
+                    }.getOrNull()
+
+                    if (documentFile == null || !documentFile.exists()) {
+                        if (oneTimeSaveLocationUri == null) {
+                            settingsManager.setSaveFolderUri(null)
+                        } else {
+                            settingsManager.setOneTimeSaveLocations(
+                                settingsState.oneTimeSaveLocations.let { locations ->
+                                    (locations - locations.find { it.uri == oneTimeSaveLocationUri }).filterNotNull()
+                                }
+                            )
+                        }
+                        return@withContext SaveResult.Error.Exception(
+                            Throwable(
+                                getString(
+                                    R.string.no_such_directory,
+                                    treeUri.toUri().uiPath(treeUri, context)
+                                )
+                            )
+                        )
+                    }
+                } else {
+                    documentFile = null
+                }
+
+                var initialExif: Metadata? = null
+
+                val newSaveTarget = if (saveTarget is ImageSaveTarget) {
+                    initialExif = saveTarget.metadata.takeUnless { settingsState.isAlwaysClearExif }
+
+                    saveTarget.copy(
+                        filename = filenameCreator.constructImageFilename(
+                            saveTarget = saveTarget,
+                            forceNotAddSizeInFilename = saveTarget.imageInfo.height <= 0 || saveTarget.imageInfo.width <= 0
+                        )
+                    )
+                } else saveTarget
+
+                val filename = newSaveTarget.filename
+                    ?: throw IllegalArgumentException(getString(R.string.filename_is_not_set))
+
+                val savingFolder = SavingFolder.getInstance(
+                    context = context,
+                    treeUri = treeUri?.toUri(),
+                    saveTarget = newSaveTarget,
+                    saveToOriginalFolder = settingsState.saveToOriginalFolder
+                ) ?: throw IllegalArgumentException(getString(R.string.error_while_saving))
+
+                savingFolder.use {
+                    it.writeBytes(data)
+                }
+
+                copyMetadata(
+                    initialExif = initialExif,
+                    fileUri = savingFolder.fileUri,
+                    keepOriginalMetadata = shouldKeepMetadata,
+                    originalUri = saveTarget.originalUri.toUri()
+                )
+
+                if (settingsState.deleteOriginalsAfterSave && settingsState.filenameBehavior !is FilenameBehavior.Overwrite) {
+                    originalFileDeletionHelper.deleteAfterSuccessfulSave(
+                        originalUri = saveTarget.originalUri,
+                        outputUri = savingFolder.fileUri
+                    )
+                }
+
+                savingFolder.fileUri.path?.takeIf {
+                    savingFolder.fileUri.scheme == "file"
+                }?.let { path ->
+                    MediaScannerConnection.scanFile(
+                        context,
+                        arrayOf(path),
+                        arrayOf(newSaveTarget.mimeType.entry),
+                        null
+                    )
+                }
+
+                val actualSavingPath = savingFolder.normalizedSavingPath ?: savingPath
+
+                oneTimeSaveLocationUri?.let {
+                    if (documentFile?.isDirectory == true) {
+                        val currentLocation =
+                            settingsState.oneTimeSaveLocations.find { it.uri == oneTimeSaveLocationUri }
+
+                        settingsManager.setOneTimeSaveLocations(
+                            currentLocation?.let {
+                                settingsState.oneTimeSaveLocations.toMutableList().apply {
+                                    remove(currentLocation)
+                                    add(
+                                        currentLocation.copy(
+                                            uri = oneTimeSaveLocationUri,
+                                            date = System.currentTimeMillis(),
+                                            count = currentLocation.count + 1
+                                        )
+                                    )
+                                }
+                            } ?: settingsState.oneTimeSaveLocations.plus(
+                                OneTimeSaveLocation(
+                                    uri = oneTimeSaveLocationUri,
+                                    date = System.currentTimeMillis(),
+                                    count = 1
+                                )
+                            )
+                        )
+                    }
+                }
+
+                return@withContext SaveResult.Success(
+                    message = if (actualSavingPath.isNotEmpty()) {
+                        val isFile =
+                            (documentFile?.isDirectory != true && oneTimeSaveLocationUri != null)
+                        if (isFile) {
+                            getString(R.string.saved_to_custom)
+                        } else if (filename.isNotEmpty()) {
+                            getString(
+                                R.string.saved_to,
+                                actualSavingPath,
+                                filename
+                            )
+                        } else {
+                            getString(
+                                R.string.saved_to_without_filename,
+                                actualSavingPath
+                            )
+                        }
+                    } else null,
+                    savingPath = actualSavingPath,
+                    savedBytes = data.size.toLong()
+                )
+            }
+        }.onFailure {
+            return@withContext SaveResult.Error.Exception(it)
+        }
+
+        SaveResult.Error.Exception(
+            SaveException(
+                message = getString(R.string.something_went_wrong)
+            )
+        )
+    }
+
+    override fun clearCache(
+        onComplete: (Long) -> Unit,
+    ) {
+        appScope.launch {
+            context.clearCache()
+            onComplete(getCacheSize())
+            "cache cleared".makeLog("AndroidFileController")
+        }
+    }
+
+    override fun getCacheSize(): Long = context.cacheSize()
+
+    override suspend fun readBytes(
+        uri: String,
+    ): ByteArray = withContext(ioDispatcher) {
+        runSuspendCatching {
+            context.contentResolver.openInputStream(
+                UriReplacements.resolve(uri.toUri())
+            )?.use {
+                it.buffered().readBytes()
+            }
+        }.onFailure {
+            uri.makeLog("File Controller read")
+            it.makeLog("File Controller read")
+        }.getOrNull() ?: ByteArray(0)
+    }
+
+    override suspend fun writeBytes(
+        uri: String,
+        block: suspend (Writeable) -> Unit,
+    ): SaveResult = withContext(ioDispatcher) {
+        runSuspendCatching {
+            block(
+                UriWriteable(
+                    uri = uri.toUri(),
+                    context = context
+                )
+            )
+        }.onSuccess {
+            val savedBytes = uri.toUri().fileSize() ?: 0
+
+            appHistoryRepository.registerSuccessfulSave(
+                savedBytes = savedBytes,
+                savedFormat = ""
+            )
+            return@withContext SaveResult.Success(
+                message = null,
+                savingPath = "",
+                savedBytes = savedBytes
+            )
+        }.onFailure {
+            uri.makeLog("File Controller write")
+            it.makeLog("File Controller write")
+            return@withContext SaveResult.Error.Exception(it)
+        }
+
+        return@withContext SaveResult.Error.Exception(IllegalStateException())
+    }
+
+    override suspend fun transferBytes(
+        fromUri: String,
+        toUri: String
+    ): SaveResult = transferBytes(
+        fromUri = fromUri,
+        to = UriWriteable(
+            uri = toUri.toUri(),
+            context = context
+        )
+    )
+
+    override suspend fun transferBytes(
+        fromUri: String,
+        to: Writeable
+    ): SaveResult = withContext(ioDispatcher) {
+        runSuspendCatching {
+            UriReadable(
+                uri = UriReplacements.resolve(fromUri.toUri()),
+                context = context
+            ).copyTo(to)
+        }.onSuccess {
+            return@withContext SaveResult.Success(
+                message = null,
+                savingPath = ""
+            )
+        }.onFailure {
+            to.makeLog("File Controller write")
+            it.makeLog("File Controller write")
+            return@withContext SaveResult.Error.Exception(it)
+        }
+
+        return@withContext SaveResult.Error.Exception(IllegalStateException())
+    }
+
+    override suspend fun <O : Any> saveObject(
+        key: String,
+        value: O,
+    ): Boolean = withContext(ioDispatcher) {
+        "saveObject value = $value".makeLog(key)
+        runCatching {
+            dataStore.edit {
+                it[stringPreferencesKey("fast_$key")] =
+                    jsonParser.toJson(value, value::class.java)!!
+            }
+        }.onSuccess {
+            "saveObject success".makeLog(key)
+            return@withContext true
+        }.onFailure {
+            it.makeLog("saveObject $key")
+            return@withContext false
+        }
+
+        return@withContext false
+    }
+
+    override suspend fun <O : Any> restoreObject(
+        key: String,
+        kClass: KClass<O>,
+    ): O? = withContext(ioDispatcher) {
+        runCatching {
+            "restoreObject".makeLog(key)
+            jsonParser.fromJson<O>(
+                json = dataStore.data.first()[stringPreferencesKey("fast_$key")].orEmpty(),
+                type = kClass.java
+            )
+        }.onFailure {
+            it.makeLog("restoreObject $key")
+        }.onSuccess {
+            "restoreObject success value = $it".makeLog(key)
+        }.getOrNull()
+    }
+
+    override suspend fun writeMetadata(
+        imageUri: String,
+        metadata: Metadata?
+    ) {
+        UriReplacements.resolve(imageUri.toUri()).let { resolvedUri ->
+            copyMetadata(
+                initialExif = metadata,
+                fileUri = resolvedUri,
+                keepOriginalMetadata = false,
+                originalUri = resolvedUri
+            )
+        }
+    }
+
+    override suspend fun readMetadata(
+        imageUri: String
+    ): Metadata? = runSuspendCatching {
+        context.contentResolver.openInputStream(
+            UriReplacements.resolve(imageUri.toUri())
+        )?.use {
+            ExifInterface(it).toMetadata().readOnly().makeLog("readMetadata")
+        }
+    }.getOrNull()
+
+    override suspend fun listFilesInDirectory(
+        treeUri: String
+    ): List<String> = withContext(ioDispatcher) {
+        treeUri.toUri().listFilesInDirectory().map { it.toString() }
+    }
+
+    override fun listFilesInDirectoryAsFlow(
+        treeUri: String
+    ): Flow<String> = treeUri.toUri().listFilesInDirectoryProgressive().map {
+        it.toString()
+    }.flowOn(ioDispatcher)
+
+    private suspend fun copyMetadata(
+        initialExif: Metadata?,
+        fileUri: Uri,
+        keepOriginalMetadata: Boolean,
+        originalUri: Uri
+    ) = runSuspendCatching {
+        if (initialExif != null) {
+            openFileDescriptor(fileUri)?.use {
+                initialExif.makeLog("initialMetadata")
+                    .copyTo(it.fileDescriptor.toMetadata().makeLog("dstMetadata"))
+            }
+        } else if (keepOriginalMetadata) {
+            if (fileUri != originalUri) {
+                openFileDescriptor(fileUri)?.use {
+                    readMetadata(originalUri.toString()).makeLog("srcMetadata")?.copyTo(
+                        it.fileDescriptor.toMetadata().makeLog("dstMetadata")
+                    )
+                }
+            } else {
+                "Nothing, copying from self to self is pointless".makeLog("copyMetadata")
+            }
+        } else {
+            openFileDescriptor(fileUri)?.use {
+                it.fileDescriptor.toMetadata().apply {
+                    clearAllAttributes()
+
+                    if (settingsState.keepDateTime && !settingsState.isAlwaysClearExif) {
+                        readMetadata(originalUri.toString()).makeLog("srcMetadata")
+                            ?.copyTo(
+                                metadata = this,
+                                tags = MetadataTag.dateEntries
+                            )
+                    } else {
+                        saveAttributes()
+                    }
+                }
+            }.makeLog("metadataCleared")
+        }
+    }
+
+    private fun openFileDescriptor(
+        imageUri: Uri
+    ) = context.openFileDescriptor(
+        uri = imageUri.tryExtractOriginal(),
+        mode = FileMode.ReadWrite
+    )
+}
+
+private const val FILE_EXPLORER_PICKER_MODE = 3

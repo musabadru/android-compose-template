@@ -6,4 +6,4 @@ plugins {
     alias(libs.plugins.image.toolbox.compose)
 }
 
-android.namespace = "com.t8rin.imagetoolbox.feature.help"
+android.namespace = "com.template.compose.feature.help"

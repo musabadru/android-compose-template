@@ -6,4 +6,4 @@ plugins {
     alias(libs.plugins.image.toolbox.hilt)
 }
 
-android.namespace = "com.t8rin.imagetoolbox.feature.easter_egg"
+android.namespace = "com.template.compose.feature.easter_egg"

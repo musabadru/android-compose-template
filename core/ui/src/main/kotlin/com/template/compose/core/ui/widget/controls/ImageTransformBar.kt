@@ -1,0 +1,204 @@
+
+package com.template.compose.core.ui.widget.controls
+
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.animateIntAsState
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.RowScope
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
+import com.template.compose.core.resources.Icons
+import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.unit.dp
+import com.template.compose.core.domain.image.model.ImageFormat
+import com.template.compose.core.resources.R
+import com.template.compose.core.resources.icons.AutoFixHigh
+import com.template.compose.core.resources.icons.CropSmall
+import com.template.compose.core.resources.icons.Curve
+import com.template.compose.core.resources.icons.Draw
+import com.template.compose.core.resources.icons.Eraser
+import com.template.compose.core.resources.icons.Exif
+import com.template.compose.core.resources.icons.Flip
+import com.template.compose.core.resources.icons.RotateLeft
+import com.template.compose.core.resources.icons.RotateRight
+import com.template.compose.core.settings.presentation.provider.LocalSettingsState
+import com.template.compose.core.ui.theme.mixedContainer
+import com.template.compose.core.ui.theme.onMixedContainer
+import com.template.compose.core.ui.widget.enhanced.EnhancedButton
+import com.template.compose.core.ui.widget.enhanced.EnhancedIconButton
+import com.template.compose.core.ui.widget.modifier.AutoCornersShape
+import com.template.compose.core.ui.widget.modifier.ShapeDefaults
+import com.template.compose.core.ui.widget.modifier.animateContentSizeNoClip
+import com.template.compose.core.ui.widget.modifier.container
+
+@Composable
+fun ImageTransformBar(
+    onEditExif: () -> Unit = {},
+    imageFormat: ImageFormat? = null,
+    onRotateLeft: () -> Unit,
+    onFlip: () -> Unit,
+    onRotateRight: () -> Unit,
+    canRotate: Boolean = true,
+    leadingContent: @Composable RowScope.() -> Unit = {},
+) {
+    val shape = AutoCornersShape(
+        animateIntAsState(if (imageFormat?.canWriteExif == false) 20 else 50).value
+    )
+    Column(
+        modifier = Modifier
+            .container(shape)
+            .animateContentSizeNoClip()
+    ) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            AnimatedVisibility(
+                visible = imageFormat != null,
+                modifier = Modifier.weight(1f, false)
+            ) {
+                Row {
+                    Spacer(Modifier.width(4.dp))
+                    EnhancedButton(
+                        modifier = Modifier.height(40.dp),
+                        containerColor = MaterialTheme.colorScheme.tertiaryContainer,
+                        contentPadding = PaddingValues(8.dp),
+                        onClick = onEditExif
+                    ) {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.Center
+                        ) {
+                            Spacer(Modifier.width(4.dp))
+                            Icon(
+                                imageVector = Icons.Rounded.Exif,
+                                contentDescription = stringResource(R.string.edit_exif)
+                            )
+                            Spacer(Modifier.width(8.dp))
+                            Text(
+                                text = stringResource(R.string.edit_exif)
+                            )
+                            Spacer(Modifier.width(8.dp))
+                        }
+                    }
+                    Spacer(
+                        Modifier
+                            .weight(1f)
+                            .padding(4.dp)
+                    )
+                }
+            }
+
+            leadingContent()
+
+            EnhancedIconButton(
+                containerColor = MaterialTheme.colorScheme.secondaryContainer,
+                onClick = onRotateLeft,
+                enabled = canRotate
+            ) {
+                Icon(
+                    imageVector = Icons.Rounded.RotateLeft,
+                    contentDescription = "Rotate Left"
+                )
+            }
+
+            EnhancedIconButton(
+                containerColor = MaterialTheme.colorScheme.secondaryContainer,
+                onClick = onFlip
+            ) {
+                Icon(
+                    imageVector = Icons.Outlined.Flip,
+                    contentDescription = "Flip"
+                )
+            }
+
+            EnhancedIconButton(
+                containerColor = MaterialTheme.colorScheme.secondaryContainer,
+                onClick = onRotateRight,
+                enabled = canRotate
+            ) {
+                Icon(
+                    imageVector = Icons.Rounded.RotateRight,
+                    contentDescription = "Rotate Right"
+                )
+            }
+        }
+        FormatExifWarning(imageFormat)
+    }
+}
+
+@Composable
+fun ImageExtraTransformBar(
+    onCrop: () -> Unit,
+    onFilter: () -> Unit,
+    onDraw: () -> Unit,
+    onEraseBackground: () -> Unit,
+    onApplyCurves: () -> Unit
+) {
+    if (LocalSettingsState.current.generatePreviews) {
+        Row(Modifier.container(shape = ShapeDefaults.circle)) {
+            EnhancedIconButton(
+                containerColor = MaterialTheme.colorScheme.mixedContainer.copy(0.6f),
+                contentColor = MaterialTheme.colorScheme.onMixedContainer,
+                onClick = onCrop
+            ) {
+                Icon(
+                    imageVector = Icons.Rounded.CropSmall,
+                    contentDescription = stringResource(R.string.crop)
+                )
+            }
+
+            EnhancedIconButton(
+                containerColor = MaterialTheme.colorScheme.mixedContainer.copy(0.6f),
+                contentColor = MaterialTheme.colorScheme.onMixedContainer,
+                onClick = onApplyCurves
+            ) {
+                Icon(
+                    imageVector = Icons.Outlined.Curve,
+                    contentDescription = stringResource(R.string.tone_curves)
+                )
+            }
+
+            EnhancedIconButton(
+                containerColor = MaterialTheme.colorScheme.mixedContainer.copy(0.6f),
+                contentColor = MaterialTheme.colorScheme.onMixedContainer,
+                onClick = onFilter
+            ) {
+                Icon(
+                    imageVector = Icons.Rounded.AutoFixHigh,
+                    contentDescription = stringResource(R.string.filter)
+                )
+            }
+
+            EnhancedIconButton(
+                containerColor = MaterialTheme.colorScheme.mixedContainer.copy(0.6f),
+                contentColor = MaterialTheme.colorScheme.onMixedContainer,
+                onClick = onDraw
+            ) {
+                Icon(
+                    imageVector = Icons.Rounded.Draw,
+                    contentDescription = stringResource(R.string.draw)
+                )
+            }
+
+            EnhancedIconButton(
+                containerColor = MaterialTheme.colorScheme.mixedContainer.copy(0.6f),
+                contentColor = MaterialTheme.colorScheme.onMixedContainer,
+                onClick = onEraseBackground
+            ) {
+                Icon(
+                    imageVector = Icons.Rounded.Eraser,
+                    contentDescription = stringResource(R.string.erase_background)
+                )
+            }
+        }
+    }
+}

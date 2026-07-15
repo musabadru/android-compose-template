@@ -94,8 +94,8 @@ import com.materialkolor.scheme.SchemeRainbow
 import com.materialkolor.scheme.SchemeVibrant
 import com.materialkolor.scheme.Variant
 import com.materialkolor.toColorScheme
-import com.t8rin.imagetoolbox.core.resources.utils.animation.animateColorAsState
-import com.t8rin.imagetoolbox.core.resources.utils.compositeOverSafe
+import com.template.compose.core.resources.utils.animation.animateColorAsState
+import com.template.compose.core.resources.utils.compositeOverSafe
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch

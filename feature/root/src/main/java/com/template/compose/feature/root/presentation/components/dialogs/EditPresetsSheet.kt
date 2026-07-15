@@ -1,0 +1,188 @@
+
+package com.template.compose.feature.root.presentation.components.dialogs
+
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.togetherWith
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.text.KeyboardOptions
+import com.template.compose.core.resources.Icons
+import androidx.compose.material3.Icon
+import androidx.compose.material3.LocalContentColor
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.dp
+import androidx.core.text.isDigitsOnly
+import com.template.compose.core.resources.R
+import com.template.compose.core.resources.icons.AddCircle
+import com.template.compose.core.resources.icons.LabelPercent
+import com.template.compose.core.resources.icons.PhotoSizeSelectSmall
+import com.template.compose.core.settings.presentation.provider.LocalSettingsState
+import com.template.compose.core.ui.theme.outlineVariant
+import com.template.compose.core.ui.widget.enhanced.EnhancedAlertDialog
+import com.template.compose.core.ui.widget.enhanced.EnhancedButton
+import com.template.compose.core.ui.widget.enhanced.EnhancedChip
+import com.template.compose.core.ui.widget.enhanced.EnhancedModalBottomSheet
+import com.template.compose.core.ui.widget.enhanced.enhancedVerticalScroll
+import com.template.compose.core.ui.widget.modifier.ShapeDefaults
+import com.template.compose.core.ui.widget.text.AutoSizeText
+import com.template.compose.core.ui.widget.text.TitleItem
+
+@Composable
+internal fun EditPresetsSheet(
+    visible: Boolean,
+    onDismiss: () -> Unit,
+    onUpdatePresets: (List<Int>) -> Unit
+) {
+    val settingsState = LocalSettingsState.current
+    EnhancedModalBottomSheet(
+        visible = visible,
+        onDismiss = {
+            if (!it) onDismiss()
+        },
+        title = {
+            TitleItem(
+                text = stringResource(R.string.presets),
+                icon = Icons.Rounded.LabelPercent
+            )
+        },
+        sheetContent = {
+            val data = settingsState.presets
+            Box {
+                AnimatedContent(
+                    targetState = data,
+                    transitionSpec = { fadeIn() togetherWith fadeOut() },
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .enhancedVerticalScroll(rememberScrollState())
+                ) { list ->
+                    var expanded by remember { mutableStateOf(false) }
+
+                    FlowRow(
+                        modifier = Modifier
+                            .align(Alignment.Center)
+                            .fillMaxWidth()
+                            .padding(16.dp),
+                        horizontalArrangement = Arrangement.spacedBy(
+                            8.dp,
+                            Alignment.CenterHorizontally
+                        ),
+                        verticalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterVertically)
+                    ) {
+                        list.forEach {
+                            EnhancedChip(
+                                onClick = {
+                                    onUpdatePresets(list - it)
+                                },
+                                selected = false,
+                                selectedColor = MaterialTheme.colorScheme.primary,
+                                shape = MaterialTheme.shapes.medium
+                            ) {
+                                AutoSizeText(it.toString())
+                            }
+                        }
+                        EnhancedChip(
+                            onClick = {
+                                expanded = true
+                            },
+                            selected = false,
+                            selectedColor = MaterialTheme.colorScheme.primary,
+                            shape = MaterialTheme.shapes.medium,
+                            label = {
+                                Icon(
+                                    imageVector = Icons.Outlined.AddCircle,
+                                    contentDescription = stringResource(R.string.add)
+                                )
+                            }
+                        )
+                    }
+
+                    var value by remember(expanded) { mutableStateOf("") }
+                    EnhancedAlertDialog(
+                        visible = expanded,
+                        onDismissRequest = { expanded = false },
+                        icon = {
+                            Icon(
+                                imageVector = Icons.Outlined.PhotoSizeSelectSmall,
+                                contentDescription = null
+                            )
+                        },
+                        title = {
+                            Text(stringResource(R.string.presets))
+                        },
+                        text = {
+                            OutlinedTextField(
+                                modifier = Modifier.fillMaxWidth(),
+                                shape = ShapeDefaults.default,
+                                value = value,
+                                textStyle = MaterialTheme.typography.titleMedium.copy(
+                                    textAlign = TextAlign.Center
+                                ),
+                                maxLines = 1,
+                                keyboardOptions = KeyboardOptions(
+                                    keyboardType = KeyboardType.Number
+                                ),
+                                onValueChange = {
+                                    if (it.isDigitsOnly()) {
+                                        value = it.toIntOrNull()?.coerceAtMost(500)?.toString()
+                                            ?: ""
+                                    }
+                                },
+                                placeholder = {
+                                    Text(
+                                        modifier = Modifier.fillMaxWidth(),
+                                        text = stringResource(R.string.enter_percent),
+                                        style = MaterialTheme.typography.titleMedium.copy(
+                                            textAlign = TextAlign.Center
+                                        ),
+                                        color = LocalContentColor.current.copy(0.5f)
+                                    )
+                                }
+                            )
+                        },
+                        confirmButton = {
+                            EnhancedButton(
+                                containerColor = MaterialTheme.colorScheme.secondaryContainer,
+                                onClick = {
+                                    onUpdatePresets(
+                                        list + (value.toIntOrNull() ?: 0)
+                                    )
+                                    expanded = false
+                                },
+                                enabled = value.isNotEmpty()
+                            ) {
+                                Text(stringResource(R.string.add))
+                            }
+                        }
+                    )
+                }
+            }
+        },
+        confirmButton = {
+            EnhancedButton(
+                onClick = onDismiss,
+                borderColor = MaterialTheme.colorScheme.outlineVariant(),
+                containerColor = MaterialTheme.colorScheme.secondaryContainer,
+            ) {
+                AutoSizeText(stringResource(R.string.close))
+            }
+        }
+    )
+}

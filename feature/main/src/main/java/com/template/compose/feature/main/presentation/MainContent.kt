@@ -1,0 +1,240 @@
+
+package com.template.compose.feature.main.presentation
+
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.scaleIn
+import androidx.compose.animation.scaleOut
+import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.slideOutVertically
+import androidx.compose.animation.togetherWith
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.width
+import androidx.compose.material3.DrawerDefaults
+import androidx.compose.material3.DrawerValue
+import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.ModalNavigationDrawer
+import androidx.compose.material3.rememberDrawerState
+import androidx.compose.material3.windowsizeclass.WindowWidthSizeClass
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.movableContentOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clipToBounds
+import androidx.compose.ui.draw.rotate
+import androidx.compose.ui.graphics.RectangleShape
+import androidx.compose.ui.graphics.vector.rememberVectorPainter
+import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.unit.LayoutDirection
+import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.arkivanov.decompose.extensions.compose.subscribeAsState
+import com.template.compose.core.resources.Icons
+import com.template.compose.core.resources.R
+import com.template.compose.core.resources.icons.ArrowBack
+import com.template.compose.core.resources.icons.MenuOpen
+import com.template.compose.core.settings.presentation.provider.LocalSettingsState
+import com.template.compose.core.ui.theme.outlineVariant
+import com.template.compose.core.ui.utils.helper.ProvidesValue
+import com.template.compose.core.ui.utils.navigation.Screen
+import com.template.compose.core.ui.utils.provider.LocalWindowSizeClass
+import com.template.compose.core.ui.widget.enhanced.EnhancedIconButton
+import com.template.compose.core.ui.widget.modifier.container
+import com.template.compose.core.ui.widget.modifier.withModifier
+import com.template.compose.feature.main.presentation.components.MainContentImpl
+import com.template.compose.feature.main.presentation.components.MainDrawerContent
+import com.template.compose.feature.main.presentation.screenLogic.MainComponent
+import com.template.compose.feature.settings.presentation.SettingsContent
+import com.t8rin.snowfall.snowfall
+import com.t8rin.snowfall.types.FlakeType
+import kotlinx.coroutines.delay
+
+@Composable
+fun MainContent(
+    component: MainComponent
+) {
+    val isUpdateAvailable by component.isUpdateAvailable.subscribeAsState()
+
+    val settingsState = LocalSettingsState.current
+    val isGrid = LocalWindowSizeClass.current.widthSizeClass != WindowWidthSizeClass.Compact
+
+    val sideSheetState = rememberDrawerState(initialValue = DrawerValue.Closed)
+    val isSheetSlideable = (isGrid && !settingsState.showSettingsInLandscape) || !isGrid
+    val layoutDirection = LocalLayoutDirection.current
+
+    val lastUsedTools by component.lastUsedTools.collectAsStateWithLifecycle()
+
+    var sheetExpanded by rememberSaveable { mutableStateOf(false) }
+
+    val drawerContent = remember(isSheetSlideable) {
+        movableContentOf {
+            MainDrawerContent(
+                sideSheetState = sideSheetState,
+                isSheetSlideable = isSheetSlideable,
+                sheetExpanded = sheetExpanded,
+                layoutDirection = layoutDirection,
+                settingsBlockContent = {
+                    SettingsContent(
+                        component = component.settingsComponent,
+                        appBarNavigationIcon = { showSettingsSearch, onCloseSearch ->
+                            AnimatedContent(
+                                targetState = !isSheetSlideable to showSettingsSearch,
+                                transitionSpec = { fadeIn() + scaleIn() togetherWith fadeOut() + scaleOut() }
+                            ) { (expanded, searching) ->
+                                if (searching) {
+                                    EnhancedIconButton(onClick = onCloseSearch) {
+                                        Icon(
+                                            imageVector = Icons.Rounded.ArrowBack,
+                                            contentDescription = stringResource(R.string.exit)
+                                        )
+                                    }
+                                } else if (expanded) {
+                                    EnhancedIconButton(
+                                        onClick = {
+                                            sheetExpanded = !sheetExpanded
+                                        }
+                                    ) {
+                                        Icon(
+                                            imageVector = Icons.Rounded.MenuOpen,
+                                            contentDescription = "Expand",
+                                            modifier = Modifier.rotate(
+                                                animateFloatAsState(if (!sheetExpanded) 0f else 180f).value
+                                            )
+                                        )
+                                    }
+                                }
+                            }
+                        }
+                    )
+                }
+            )
+        }
+    }
+
+    var showFeaturesFall by rememberSaveable { mutableStateOf(false) }
+
+    val content = remember {
+        movableContentOf {
+            MainContentImpl(
+                layoutDirection = layoutDirection,
+                isSheetSlideable = isSheetSlideable,
+                sideSheetState = sideSheetState,
+                sheetExpanded = sheetExpanded,
+                isGrid = isGrid,
+                onShowFeaturesFall = {
+                    showFeaturesFall = true
+                },
+                onGetClipList = component::parseClipList,
+                onTryGetUpdate = {
+                    component.tryGetUpdate(
+                        isNewRequest = true
+                    )
+                },
+                isUpdateAvailable = isUpdateAvailable,
+                onNavigate = component.onNavigate,
+                onToggleFavorite = component::toggleFavoriteScreen,
+                lastUsedTools = lastUsedTools
+            )
+        }
+    }
+
+    Box(
+        modifier = Modifier
+            .fillMaxSize()
+            .clipToBounds()
+    ) {
+        if (settingsState.useFullscreenSettings) {
+            content()
+        } else {
+            if (isSheetSlideable) {
+                LocalLayoutDirection.ProvidesValue(
+                    if (layoutDirection == LayoutDirection.Ltr) LayoutDirection.Rtl
+                    else LayoutDirection.Ltr
+                ) {
+                    ModalNavigationDrawer(
+                        drawerState = sideSheetState,
+                        drawerContent = drawerContent,
+                        content = content
+                    )
+                }
+            } else {
+                Row {
+                    content.withModifier(
+                        modifier = Modifier.weight(1f)
+                    )
+                    if (settingsState.borderWidth > 0.dp) {
+                        Spacer(
+                            modifier = Modifier
+                                .fillMaxHeight()
+                                .width(settingsState.borderWidth)
+                                .background(
+                                    MaterialTheme.colorScheme.outlineVariant(
+                                        0.3f,
+                                        DrawerDefaults.standardContainerColor
+                                    )
+                                )
+                        )
+                    }
+                    drawerContent.withModifier(
+                        modifier = Modifier.container(
+                            shape = RectangleShape,
+                            borderColor = MaterialTheme.colorScheme.outlineVariant(
+                                0.3f,
+                                DrawerDefaults.standardContainerColor
+                            ),
+                            autoShadowElevation = 2.dp,
+                            resultPadding = 0.dp
+                        )
+                    )
+                }
+            }
+        }
+
+        AnimatedVisibility(
+            visible = showFeaturesFall,
+            modifier = Modifier
+                .fillMaxSize(),
+            enter = fadeIn(tween(1000)) + slideInVertically(tween(1000)) { -it / 4 },
+            exit = fadeOut(tween(1000)) + slideOutVertically(tween(1000)) { it / 4 }
+        ) {
+            val snowFallList = Screen.entries.mapNotNull { screen ->
+                screen.icon?.let { rememberVectorPainter(image = it) }
+            }
+            val color = MaterialTheme.colorScheme.onSecondaryContainer.copy(0.5f)
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .snowfall(
+                        type = FlakeType.Custom(snowFallList),
+                        color = color
+                    )
+            )
+            LaunchedEffect(showFeaturesFall) {
+                if (showFeaturesFall) {
+                    delay(5000)
+                    showFeaturesFall = false
+                }
+            }
+            DisposableEffect(Unit) {
+                onDispose { showFeaturesFall = false }
+            }
+        }
+    }
+}

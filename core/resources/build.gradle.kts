@@ -5,7 +5,7 @@ plugins {
 }
 
 android {
-    namespace = "com.t8rin.imagetoolbox.core.resources"
+    namespace = "com.template.compose.core.resources"
 
     defaultConfig.vectorDrawables.useSupportLibrary = true
 

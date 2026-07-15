@@ -1,0 +1,117 @@
+
+package com.template.compose.core.ui.widget.controls
+
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.IntrinsicSize
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.scale
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.unit.dp
+import com.template.compose.core.resources.Icons
+import com.template.compose.core.resources.R
+import com.template.compose.core.resources.icons.LastPage
+import com.template.compose.core.resources.icons.MoreVert
+import com.template.compose.core.ui.widget.enhanced.EnhancedButton
+import com.template.compose.core.ui.widget.enhanced.EnhancedDropdownMenu
+import com.template.compose.core.ui.widget.enhanced.EnhancedIconButton
+import com.template.compose.core.ui.widget.modifier.ShapeDefaults
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
+
+@Composable
+internal fun ReorderItemMoveMenu(
+    canMoveToStart: Boolean,
+    canMoveToEnd: Boolean,
+    onMoveToStart: () -> Unit,
+    onMoveToEnd: () -> Unit,
+    button: @Composable (onClick: () -> Unit) -> Unit = {
+        EnhancedIconButton(
+            onClick = it,
+            forceMinimumInteractiveComponentSize = false,
+            modifier = Modifier.size(32.dp)
+        ) {
+            Icon(
+                imageVector = Icons.Rounded.MoreVert,
+                contentDescription = null
+            )
+        }
+    },
+    modifier: Modifier = Modifier
+) {
+    var expanded by rememberSaveable { mutableStateOf(false) }
+    val scope = rememberCoroutineScope()
+
+    Box(modifier) {
+        button { expanded = true }
+        EnhancedDropdownMenu(
+            expanded = expanded,
+            onDismissRequest = { expanded = false },
+            shape = ShapeDefaults.large
+        ) {
+            Column(
+                modifier = Modifier
+                    .width(IntrinsicSize.Max)
+                    .padding(horizontal = 8.dp)
+            ) {
+                EnhancedButton(
+                    modifier = Modifier.fillMaxWidth(),
+                    onClick = {
+                        expanded = false
+                        scope.launch {
+                            delay(300)
+                            onMoveToStart()
+                        }
+                    },
+                    shape = ShapeDefaults.top,
+                    containerColor = MaterialTheme.colorScheme.secondary,
+                    enabled = canMoveToStart
+                ) {
+                    Icon(
+                        imageVector = Icons.Outlined.LastPage,
+                        contentDescription = null,
+                        modifier = Modifier.scale(scaleX = -1f, scaleY = 1f)
+                    )
+                    Spacer(Modifier.width(8.dp))
+                    Text(stringResource(R.string.move_to_start))
+                }
+                Spacer(Modifier.height(4.dp))
+                EnhancedButton(
+                    modifier = Modifier.fillMaxWidth(),
+                    onClick = {
+                        expanded = false
+                        scope.launch {
+                            delay(300)
+                            onMoveToEnd()
+                        }
+                    },
+                    shape = ShapeDefaults.bottom,
+                    containerColor = MaterialTheme.colorScheme.secondary,
+                    enabled = canMoveToEnd
+                ) {
+                    Icon(
+                        imageVector = Icons.Outlined.LastPage,
+                        contentDescription = null
+                    )
+                    Spacer(Modifier.width(8.dp))
+                    Text(stringResource(R.string.move_to_end))
+                }
+            }
+        }
+    }
+}

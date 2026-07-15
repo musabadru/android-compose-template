@@ -44,11 +44,11 @@ screens, but removing it wasn't necessary to reach a clean build — prune it if
 1. Use this repository as a template (the GitHub "Use this template" button), or clone it directly.
 2. Open in Android Studio (Kotlin/Compose-aware version) and let Gradle sync.
 3. Update `applicationId` and `android.namespace` in [app/build.gradle.kts](app/build.gradle.kts)
-   and rename the `com.t8rin.imagetoolbox` package throughout via your IDE's rename refactor
+   and rename the `com.template.compose` package throughout via your IDE's rename refactor
    (safer than a text find/replace, since it fixes imports and resource references together).
 4. Add new feature modules following the pattern in `feature/settings` or `feature/help`:
    - Add a `Screen` subtype in
-     [core/ui/.../navigation/Screen.kt](core/ui/src/main/kotlin/com/t8rin/imagetoolbox/core/ui/utils/navigation/Screen.kt)
+     [core/ui/.../navigation/Screen.kt](core/ui/src/main/kotlin/com/template/compose/core/ui/utils/navigation/Screen.kt)
    - Register it in `feature/root`'s `NavigationChild.kt` and `ChildProvider.kt`
    - Add the module dependency to `feature/root/build.gradle.kts` and `settings.gradle.kts`
 

@@ -1,0 +1,156 @@
+
+package com.template.compose.core.ui.widget.enhanced
+
+import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.PressInteraction
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.RowScope
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.LocalContentColor
+import androidx.compose.material3.LocalMinimumInteractiveComponentSize
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.Surface
+import androidx.compose.material3.contentColorFor
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.remember
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Shape
+import androidx.compose.ui.graphics.takeOrElse
+import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.platform.LocalViewConfiguration
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.dp
+import com.template.compose.core.resources.utils.animation.animateColorAsState
+import com.template.compose.core.settings.presentation.provider.LocalSettingsState
+import com.template.compose.core.ui.theme.DisabledAlpha
+import com.template.compose.core.ui.theme.mixedContainer
+import com.template.compose.core.ui.theme.onMixedContainer
+import com.template.compose.core.ui.theme.outlineVariant
+import com.template.compose.core.ui.utils.helper.ProvidesValue
+import com.template.compose.core.ui.widget.modifier.AutoCircleShape
+import com.template.compose.core.ui.widget.modifier.materialShadow
+import com.template.compose.core.ui.widget.modifier.shapeByInteraction
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.collectLatest
+
+@Composable
+fun EnhancedButton(
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    onLongClick: (() -> Unit)? = null,
+    enabled: Boolean = true,
+    containerColor: Color = MaterialTheme.colorScheme.primary,
+    contentColor: Color = contentColor(containerColor),
+    borderColor: Color = MaterialTheme.colorScheme.outlineVariant(onTopOf = containerColor),
+    shape: Shape = AutoCircleShape(),
+    pressedShape: Shape = ButtonDefaults.pressedShape,
+    contentPadding: PaddingValues = ButtonDefaults.ContentPadding,
+    interactionSource: MutableInteractionSource = remember { MutableInteractionSource() },
+    isShadowClip: Boolean = containerColor.alpha != 1f,
+    content: @Composable RowScope.() -> Unit
+) {
+    val settingsState = LocalSettingsState.current
+    val haptics = LocalHapticFeedback.current
+    val focus = LocalFocusManager.current
+
+    LocalMinimumInteractiveComponentSize.ProvidesValue(Dp.Unspecified) {
+        Box {
+            if (onLongClick != null) {
+                val viewConfiguration = LocalViewConfiguration.current
+
+
+                LaunchedEffect(interactionSource) {
+                    var isLongClick = false
+
+                    interactionSource.interactions.collectLatest { interaction ->
+                        when (interaction) {
+                            is PressInteraction.Press -> {
+                                isLongClick = false
+                                delay(viewConfiguration.longPressTimeoutMillis)
+                                isLongClick = true
+                                onLongClick()
+                                focus.clearFocus()
+                                haptics.longPress()
+                            }
+
+                            is PressInteraction.Release -> {
+                                if (!isLongClick) {
+                                    onClick()
+                                    focus.clearFocus()
+                                    haptics.press()
+                                }
+                            }
+
+                            is PressInteraction.Cancel -> {
+                                isLongClick = false
+                            }
+                        }
+                    }
+                }
+            }
+
+            val animatedShape = shapeByInteraction(
+                shape = shape,
+                pressedShape = pressedShape,
+                interactionSource = interactionSource
+            )
+
+            OutlinedButton(
+                onClick = {
+                    if (onLongClick == null) {
+                        onClick()
+                        focus.clearFocus()
+                        haptics.longPress()
+                    }
+                },
+                modifier = modifier
+                    .materialShadow(
+                        shape = animatedShape,
+                        elevation = animateDpAsState(
+                            if (settingsState.borderWidth > 0.dp || !enabled) 0.dp else 0.5.dp
+                        ).value,
+                        enabled = LocalSettingsState.current.drawButtonShadows,
+                        isClipped = isShadowClip
+                    ),
+                shape = animatedShape,
+                colors = ButtonDefaults.buttonColors(
+                    contentColor = animateColorAsState(
+                        if (enabled) contentColor
+                        else MaterialTheme.colorScheme.onSurface.copy(DisabledAlpha)
+                    ).value,
+                    containerColor = animateColorAsState(
+                        if (enabled) containerColor
+                        else MaterialTheme.colorScheme.onSurface.copy(0.12f)
+                    ).value
+                ),
+                enabled = true,
+                border = BorderStroke(
+                    width = settingsState.borderWidth,
+                    color = borderColor
+                ),
+                contentPadding = contentPadding,
+                interactionSource = interactionSource,
+                content = content
+            )
+
+            if (!enabled) {
+                Surface(color = Color.Transparent, modifier = Modifier.matchParentSize()) {}
+            }
+        }
+    }
+}
+
+@Composable
+private fun contentColor(
+    backgroundColor: Color
+) = MaterialTheme.colorScheme.contentColorFor(backgroundColor).takeOrElse {
+    if (backgroundColor == MaterialTheme.colorScheme.mixedContainer) MaterialTheme.colorScheme.onMixedContainer
+    else LocalContentColor.current
+}

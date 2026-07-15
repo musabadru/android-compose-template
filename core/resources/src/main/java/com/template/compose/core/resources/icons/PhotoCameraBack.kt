@@ -1,0 +1,71 @@
+
+package com.template.compose.core.resources.icons
+
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.graphics.vector.path
+import androidx.compose.ui.unit.dp
+import com.template.compose.core.resources.Icons
+
+val Icons.Outlined.PhotoCameraBack: ImageVector by lazy(LazyThreadSafetyMode.NONE) {
+    ImageVector.Builder(
+        name = "Outlined.PhotoCameraBack",
+        defaultWidth = 24.dp,
+        defaultHeight = 24.dp,
+        viewportWidth = 960f,
+        viewportHeight = 960f
+    ).apply {
+        path(fill = SolidColor(Color.Black)) {
+            moveTo(160f, 840f)
+            quadToRelative(-33f, 0f, -56.5f, -23.5f)
+            reflectiveQuadTo(80f, 760f)
+            verticalLineToRelative(-480f)
+            quadToRelative(0f, -33f, 23.5f, -56.5f)
+            reflectiveQuadTo(160f, 200f)
+            horizontalLineToRelative(126f)
+            lineToRelative(50f, -54f)
+            quadToRelative(11f, -12f, 26.5f, -19f)
+            reflectiveQuadToRelative(32.5f, -7f)
+            horizontalLineToRelative(170f)
+            quadToRelative(17f, 0f, 32.5f, 7f)
+            reflectiveQuadToRelative(26.5f, 19f)
+            lineToRelative(50f, 54f)
+            horizontalLineToRelative(126f)
+            quadToRelative(33f, 0f, 56.5f, 23.5f)
+            reflectiveQuadTo(880f, 280f)
+            verticalLineToRelative(480f)
+            quadToRelative(0f, 33f, -23.5f, 56.5f)
+            reflectiveQuadTo(800f, 840f)
+            lineTo(160f, 840f)
+            close()
+            moveTo(160f, 760f)
+            horizontalLineToRelative(640f)
+            verticalLineToRelative(-480f)
+            lineTo(638f, 280f)
+            lineToRelative(-73f, -80f)
+            lineTo(395f, 200f)
+            lineToRelative(-73f, 80f)
+            lineTo(160f, 280f)
+            verticalLineToRelative(480f)
+            close()
+            moveTo(480f, 520f)
+            close()
+            moveTo(280f, 680f)
+            horizontalLineToRelative(400f)
+            quadToRelative(12f, 0f, 18f, -11f)
+            reflectiveQuadToRelative(-2f, -21f)
+            lineTo(586f, 501f)
+            quadToRelative(-6f, -8f, -16f, -8f)
+            reflectiveQuadToRelative(-16f, 8f)
+            lineTo(450f, 640f)
+            lineToRelative(-74f, -99f)
+            quadToRelative(-6f, -8f, -16f, -8f)
+            reflectiveQuadToRelative(-16f, 8f)
+            lineToRelative(-80f, 107f)
+            quadToRelative(-8f, 10f, -2f, 21f)
+            reflectiveQuadToRelative(18f, 11f)
+            close()
+        }
+    }.build()
+}

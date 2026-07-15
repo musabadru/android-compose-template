@@ -1,9 +1,9 @@
 
 import com.android.build.api.dsl.LibraryExtension
-import com.t8rin.imagetoolbox.configureDetekt
-import com.t8rin.imagetoolbox.configureKotlinAndroid
-import com.t8rin.imagetoolbox.implementation
-import com.t8rin.imagetoolbox.libs
+import com.template.compose.configureDetekt
+import com.template.compose.configureKotlinAndroid
+import com.template.compose.implementation
+import com.template.compose.libs
 import io.gitlab.arturbosch.detekt.extensions.DetektExtension
 import org.gradle.api.Plugin
 import org.gradle.api.Project

@@ -1,0 +1,121 @@
+
+package com.template.compose.feature.settings.presentation.components
+
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.padding
+import com.template.compose.core.resources.Icons
+import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Shape
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.unit.dp
+import com.template.compose.core.resources.R
+import com.template.compose.core.resources.icons.CheckBoxOutlineBlank
+import com.template.compose.core.resources.icons.Circle
+import com.template.compose.core.resources.icons.FloodFill
+import com.template.compose.core.resources.icons.FreeArrow
+import com.template.compose.core.resources.icons.FreeDoubleArrow
+import com.template.compose.core.resources.icons.FreeDraw
+import com.template.compose.core.resources.icons.HourglassEmpty
+import com.template.compose.core.resources.icons.Lasso
+import com.template.compose.core.resources.icons.Line
+import com.template.compose.core.resources.icons.LineArrow
+import com.template.compose.core.resources.icons.LineDoubleArrow
+import com.template.compose.core.resources.icons.Polygon
+import com.template.compose.core.resources.icons.RadioButtonUnchecked
+import com.template.compose.core.resources.icons.Spray
+import com.template.compose.core.resources.icons.Square
+import com.template.compose.core.resources.icons.Star
+import com.template.compose.core.resources.icons.TouchApp
+import com.template.compose.core.resources.icons.Triangle
+import com.template.compose.core.settings.presentation.provider.LocalSettingsState
+import com.template.compose.core.ui.widget.enhanced.EnhancedButtonGroup
+import com.template.compose.core.ui.widget.modifier.ShapeDefaults
+import com.template.compose.core.ui.widget.modifier.container
+import com.template.compose.core.ui.widget.text.TitleItem
+
+@Composable
+fun DefaultDrawPathModeSettingItem(
+    onValueChange: (Int) -> Unit,
+    shape: Shape = ShapeDefaults.center,
+    modifier: Modifier = Modifier
+        .padding(horizontal = 8.dp)
+) {
+    val settingsState = LocalSettingsState.current
+
+    Column(modifier = modifier.container(shape = shape)) {
+        TitleItem(
+            text = stringResource(R.string.default_draw_path_mode),
+            icon = Icons.Outlined.TouchApp,
+            iconEndPadding = 14.dp,
+            modifier = Modifier
+                .padding(horizontal = 12.dp)
+                .padding(top = 12.dp)
+        )
+        EnhancedButtonGroup(
+            enabled = true,
+            itemCount = ordinals.size,
+            title = {},
+            selectedIndex = ordinals.indexOf(settingsState.defaultDrawPathMode),
+            activeButtonColor = MaterialTheme.colorScheme.surfaceContainerHighest,
+            inactiveButtonColor = MaterialTheme.colorScheme.surfaceContainer,
+            itemContent = {
+                Icon(
+                    imageVector = ordinals[it].getIcon(),
+                    contentDescription = null
+                )
+            },
+            onIndexChange = {
+                onValueChange(ordinals[it])
+            }
+        )
+    }
+}
+
+private val ordinals = listOf(
+    0,
+    17,
+    18,
+    1,
+    2,
+    3,
+    4,
+    5,
+    6,
+    7,
+    8,
+    9,
+    10,
+    11,
+    12,
+    13,
+    14,
+    15,
+    16
+)
+
+private fun Int.getIcon(): ImageVector = when (this) {
+    5 -> Icons.Rounded.LineDoubleArrow
+    3 -> Icons.Rounded.FreeDoubleArrow
+    0 -> Icons.Rounded.FreeDraw
+    1 -> Icons.Rounded.Line
+    4 -> Icons.Rounded.LineArrow
+    2 -> Icons.Rounded.FreeArrow
+    8 -> Icons.Rounded.RadioButtonUnchecked
+    7 -> Icons.Rounded.CheckBoxOutlineBlank
+    10 -> Icons.Rounded.Circle
+    9 -> Icons.Rounded.Square
+    6 -> Icons.Rounded.Lasso
+    11 -> Icons.Rounded.Triangle
+    12 -> Icons.Outlined.Triangle
+    13 -> Icons.Rounded.Polygon
+    14 -> Icons.Outlined.Polygon
+    16 -> Icons.Outlined.Star
+    15 -> Icons.Rounded.Star
+    17 -> Icons.Rounded.FloodFill
+    18 -> Icons.Outlined.Spray
+    else -> Icons.Rounded.HourglassEmpty
+}

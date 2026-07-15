@@ -1,5 +1,5 @@
 
-import com.t8rin.imagetoolbox.implementation
+import com.template.compose.implementation
 
 /*
  * ImageToolbox is an image editor for android
@@ -24,7 +24,7 @@ plugins {
     alias(libs.plugins.image.toolbox.compose)
 }
 
-android.namespace = "com.t8rin.imagetoolbox.core.ui"
+android.namespace = "com.template.compose.core.ui"
 
 dependencies {
     api(projects.core.resources)

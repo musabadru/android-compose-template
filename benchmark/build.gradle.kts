@@ -10,7 +10,7 @@ plugins {
 }
 
 android {
-    namespace = "com.t8rin.imagetoolbox.benchmark"
+    namespace = "com.template.compose.benchmark"
     compileSdk = libs.versions.androidCompileSdk.get().toIntOrNull()
 
     defaultConfig {

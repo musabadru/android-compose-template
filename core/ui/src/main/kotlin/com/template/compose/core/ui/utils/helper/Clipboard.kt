@@ -1,0 +1,116 @@
+
+package com.template.compose.core.ui.utils.helper
+
+import android.content.ClipData
+import android.content.ClipboardManager
+import android.content.Context
+import android.net.Uri
+import android.os.Build
+import androidx.annotation.StringRes
+import com.template.compose.core.resources.Icons
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.ClipEntry
+import com.template.compose.core.resources.R
+import com.template.compose.core.resources.icons.CopyAll
+import com.template.compose.core.utils.appContext
+import com.template.compose.core.utils.getString
+
+object Clipboard {
+
+    private val clipboard by lazy { AndroidClipboardManager() }
+
+    fun copy(
+        clipEntry: ClipEntry?,
+        onSuccess: () -> Unit = {}
+    ) {
+        runCatching {
+            clipboard.setClip(clipEntry)
+        }.onSuccess {
+            onSuccess()
+        }.onFailure {
+            AppToastHost.showFailureToast(getString(R.string.data_is_too_large_to_copy))
+        }
+    }
+
+    fun copy(
+        uri: Uri,
+        @StringRes message: Int = R.string.copied,
+        icon: ImageVector = Icons.Outlined.CopyAll
+    ) {
+        copy(
+            clipEntry = uri.asClip(appContext),
+            onSuccess = {
+                AppToastHost.showConfetti()
+                if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) {
+                    AppToastHost.showToast(
+                        message = getString(message),
+                        icon = icon
+                    )
+                }
+            }
+        )
+    }
+
+    fun copy(
+        text: CharSequence,
+        @StringRes message: Int = R.string.copied,
+        icon: ImageVector = Icons.Outlined.CopyAll
+    ) {
+        copy(
+            clipEntry = ClipEntry(text.toClipData()),
+            onSuccess = {
+                if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) {
+                    AppToastHost.showToast(
+                        message = getString(message),
+                        icon = icon
+                    )
+                }
+            }
+        )
+    }
+
+    fun getText(
+        onSuccess: (String) -> Unit
+    ) {
+        runCatching {
+            clipboard.getClip()
+                ?.clipData?.let { primaryClip ->
+                    if (primaryClip.itemCount > 0) {
+                        primaryClip.getItemAt(0)?.text
+                    } else {
+                        null
+                    }
+                }?.takeIf { it.isNotEmpty() }?.let {
+                    onSuccess(it.toString())
+                }
+        }.onFailure {
+            AppToastHost.showFailureToast(getString(R.string.clipboard_data_is_too_large))
+        }
+    }
+
+    fun clear() {
+        runCatching {
+            clipboard.setClip(null)
+        }
+    }
+
+}
+
+private class AndroidClipboardManager {
+    private val clipboardManager: ClipboardManager get() = appContext.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
+
+    fun getClip(): ClipEntry? = clipboardManager.primaryClip?.let(::ClipEntry)
+
+    fun setClip(clipEntry: ClipEntry?) {
+        if (clipEntry == null) {
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+                clipboardManager.clearPrimaryClip()
+            } else {
+                clipboardManager.setPrimaryClip(ClipData.newPlainText("", ""))
+            }
+        } else {
+            clipboardManager.setPrimaryClip(clipEntry.clipData)
+        }
+    }
+
+}

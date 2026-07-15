@@ -6,7 +6,7 @@ plugins {
     alias(libs.plugins.image.toolbox.compose)
 }
 
-android.namespace = "com.t8rin.imagetoolbox.feature.root"
+android.namespace = "com.template.compose.feature.root"
 
 dependencies {
     implementation(projects.feature.main)

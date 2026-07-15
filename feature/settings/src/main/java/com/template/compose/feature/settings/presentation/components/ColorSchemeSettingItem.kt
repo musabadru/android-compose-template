@@ -1,0 +1,167 @@
+
+package com.template.compose.feature.settings.presentation.components
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.derivedStateOf
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Shape
+import androidx.compose.ui.graphics.luminance
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.unit.dp
+import com.t8rin.dynamic.theme.ColorTuple
+import com.t8rin.dynamic.theme.ColorTupleItem
+import com.t8rin.dynamic.theme.PaletteStyle
+import com.template.compose.core.resources.Icons
+import com.template.compose.core.resources.R
+import com.template.compose.core.resources.icons.MiniEdit
+import com.template.compose.core.resources.icons.Palette
+import com.template.compose.core.resources.icons.PaletteBox
+import com.template.compose.core.resources.shapes.MaterialStarShape
+import com.template.compose.core.resources.utils.animation.animateColorAsState
+import com.template.compose.core.settings.presentation.provider.LocalSettingsState
+import com.template.compose.core.settings.presentation.provider.rememberAppColorTuple
+import com.template.compose.core.ui.theme.inverse
+import com.template.compose.core.ui.theme.outlineVariant
+import com.template.compose.core.ui.utils.helper.AppToastHost
+import com.template.compose.core.ui.widget.color_picker.AvailableColorTuplesSheet
+import com.template.compose.core.ui.widget.color_picker.ColorTuplePicker
+import com.template.compose.core.ui.widget.modifier.ShapeDefaults
+import com.template.compose.core.ui.widget.modifier.container
+import com.template.compose.core.ui.widget.preferences.PreferenceRow
+import com.template.compose.core.utils.getString
+
+@Composable
+fun ColorSchemeSettingItem(
+    onToggleInvertColors: () -> Unit,
+    onSetThemeStyle: (Int) -> Unit,
+    onUpdateThemeContrast: (Float) -> Unit,
+    onUpdateColorTuple: (ColorTuple) -> Unit,
+    onUpdateColorTuples: (List<ColorTuple>) -> Unit,
+    onToggleUseEmojiAsPrimaryColor: () -> Unit,
+    shape: Shape = ShapeDefaults.top,
+    modifier: Modifier = Modifier.padding(horizontal = 8.dp),
+) {
+    val settingsState = LocalSettingsState.current
+    val enabled = !settingsState.isDynamicColors
+
+    var showPickColorSheet by rememberSaveable { mutableStateOf(false) }
+    PreferenceRow(
+        modifier = modifier,
+        enabled = enabled,
+        shape = shape,
+        title = stringResource(R.string.color_scheme),
+        startIcon = Icons.Outlined.PaletteBox,
+        subtitle = stringResource(R.string.pick_accent_color),
+        onClick = {
+            showPickColorSheet = true
+        },
+        onDisabledClick = {
+            AppToastHost.showToast(
+                icon = Icons.Rounded.Palette,
+                message = getString(R.string.cannot_change_palette_while_dynamic_colors_applied)
+            )
+        },
+        endContent = {
+            val colorTuple by remember(
+                settingsState.themeStyle,
+                settingsState.appColorTuple
+            ) {
+                derivedStateOf {
+                    if (settingsState.themeStyle == PaletteStyle.TonalSpot) {
+                        settingsState.appColorTuple
+                    } else settingsState.appColorTuple.run {
+                        copy(secondary = primary, tertiary = primary)
+                    }
+                }
+            }
+            Box(
+                modifier = Modifier
+                    .padding(end = 8.dp)
+                    .size(72.dp)
+                    .container(
+                        shape = MaterialStarShape,
+                        color = MaterialTheme.colorScheme
+                            .surfaceVariant
+                            .copy(alpha = 0.5f),
+                        borderColor = MaterialTheme.colorScheme.outlineVariant(
+                            0.2f
+                        ),
+                        resultPadding = 5.dp
+                    )
+            ) {
+                ColorTupleItem(
+                    modifier = Modifier
+                        .clip(ShapeDefaults.circle),
+                    colorTuple = colorTuple,
+                    backgroundColor = Color.Transparent
+                ) {
+                    Box(
+                        modifier = Modifier
+                            .size(28.dp)
+                            .background(
+                                color = animateColorAsState(
+                                    settingsState.appColorTuple.primary.inverse(
+                                        fraction = {
+                                            if (it) 0.8f
+                                            else 0.5f
+                                        },
+                                        darkMode = settingsState.appColorTuple.primary.luminance() < 0.3f
+                                    )
+                                ).value,
+                                shape = ShapeDefaults.circle
+                            )
+                    )
+                    Icon(
+                        imageVector = Icons.Rounded.MiniEdit,
+                        contentDescription = stringResource(R.string.edit),
+                        tint = settingsState.appColorTuple.primary
+                    )
+                }
+            }
+        }
+    )
+    var showColorPicker by rememberSaveable { mutableStateOf(false) }
+    AvailableColorTuplesSheet(
+        visible = showPickColorSheet,
+        colorTupleList = settingsState.colorTupleList,
+        currentColorTuple = rememberAppColorTuple(),
+        onToggleInvertColors = onToggleInvertColors,
+        onThemeStyleSelected = { onSetThemeStyle(it.ordinal) },
+        onUpdateThemeContrast = onUpdateThemeContrast,
+        onOpenColorPicker = {
+            showColorPicker = true
+        },
+        colorPicker = {
+            ColorTuplePicker(
+                visible = showColorPicker,
+                colorTuple = settingsState.appColorTuple,
+                onDismiss = {
+                    showColorPicker = false
+                },
+                onColorChange = {
+                    onUpdateColorTuple(it)
+                    onUpdateColorTuples(settingsState.colorTupleList + it)
+                }
+            )
+        },
+        onUpdateColorTuples = onUpdateColorTuples,
+        onToggleUseEmojiAsPrimaryColor = onToggleUseEmojiAsPrimaryColor,
+        onDismiss = {
+            showPickColorSheet = false
+        },
+        onPickTheme = onUpdateColorTuple
+    )
+}

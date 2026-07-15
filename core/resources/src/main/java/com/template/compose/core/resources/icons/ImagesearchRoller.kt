@@ -1,0 +1,139 @@
+
+package com.template.compose.core.resources.icons
+
+import com.template.compose.core.resources.Icons
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.graphics.vector.path
+import androidx.compose.ui.unit.dp
+
+val Icons.Rounded.ImagesearchRoller: ImageVector by lazy(LazyThreadSafetyMode.NONE) {
+    ImageVector.Builder(
+        name = "Rounded.ImagesearchRoller",
+        defaultWidth = 24.dp,
+        defaultHeight = 24.dp,
+        viewportWidth = 960f,
+        viewportHeight = 960f
+    ).apply {
+        path(fill = SolidColor(Color.Black)) {
+            moveTo(600f, 920f)
+            lineTo(440f, 920f)
+            quadToRelative(-17f, 0f, -28.5f, -11.5f)
+            reflectiveQuadTo(400f, 880f)
+            verticalLineToRelative(-240f)
+            quadToRelative(0f, -17f, 11.5f, -28.5f)
+            reflectiveQuadTo(440f, 600f)
+            horizontalLineToRelative(40f)
+            verticalLineToRelative(-120f)
+            lineTo(160f, 480f)
+            quadToRelative(-33f, 0f, -56.5f, -23.5f)
+            reflectiveQuadTo(80f, 400f)
+            verticalLineToRelative(-160f)
+            quadToRelative(0f, -33f, 23.5f, -56.5f)
+            reflectiveQuadTo(160f, 160f)
+            horizontalLineToRelative(80f)
+            verticalLineToRelative(-40f)
+            quadToRelative(0f, -17f, 11.5f, -28.5f)
+            reflectiveQuadTo(280f, 80f)
+            horizontalLineToRelative(480f)
+            quadToRelative(17f, 0f, 28.5f, 11.5f)
+            reflectiveQuadTo(800f, 120f)
+            verticalLineToRelative(160f)
+            quadToRelative(0f, 17f, -11.5f, 28.5f)
+            reflectiveQuadTo(760f, 320f)
+            lineTo(280f, 320f)
+            quadToRelative(-17f, 0f, -28.5f, -11.5f)
+            reflectiveQuadTo(240f, 280f)
+            verticalLineToRelative(-40f)
+            horizontalLineToRelative(-80f)
+            verticalLineToRelative(160f)
+            horizontalLineToRelative(320f)
+            quadToRelative(33f, 0f, 56.5f, 23.5f)
+            reflectiveQuadTo(560f, 480f)
+            verticalLineToRelative(120f)
+            horizontalLineToRelative(40f)
+            quadToRelative(17f, 0f, 28.5f, 11.5f)
+            reflectiveQuadTo(640f, 640f)
+            verticalLineToRelative(240f)
+            quadToRelative(0f, 17f, -11.5f, 28.5f)
+            reflectiveQuadTo(600f, 920f)
+            close()
+        }
+    }.build()
+}
+
+val Icons.Outlined.ImagesearchRoller: ImageVector by lazy(LazyThreadSafetyMode.NONE) {
+    ImageVector.Builder(
+        name = "Outlined.ImagesearchRoller",
+        defaultWidth = 24.dp,
+        defaultHeight = 24.dp,
+        viewportWidth = 960f,
+        viewportHeight = 960f
+    ).apply {
+        path(fill = SolidColor(Color.Black)) {
+            moveTo(600f, 920f)
+            lineTo(440f, 920f)
+            quadToRelative(-17f, 0f, -28.5f, -11.5f)
+            reflectiveQuadTo(400f, 880f)
+            verticalLineToRelative(-240f)
+            quadToRelative(0f, -17f, 11.5f, -28.5f)
+            reflectiveQuadTo(440f, 600f)
+            horizontalLineToRelative(40f)
+            verticalLineToRelative(-120f)
+            lineTo(160f, 480f)
+            quadToRelative(-33f, 0f, -56.5f, -23.5f)
+            reflectiveQuadTo(80f, 400f)
+            verticalLineToRelative(-160f)
+            quadToRelative(0f, -33f, 23.5f, -56.5f)
+            reflectiveQuadTo(160f, 160f)
+            horizontalLineToRelative(80f)
+            verticalLineToRelative(-40f)
+            quadToRelative(0f, -17f, 11.5f, -28.5f)
+            reflectiveQuadTo(280f, 80f)
+            horizontalLineToRelative(480f)
+            quadToRelative(17f, 0f, 28.5f, 11.5f)
+            reflectiveQuadTo(800f, 120f)
+            verticalLineToRelative(160f)
+            quadToRelative(0f, 17f, -11.5f, 28.5f)
+            reflectiveQuadTo(760f, 320f)
+            lineTo(280f, 320f)
+            quadToRelative(-17f, 0f, -28.5f, -11.5f)
+            reflectiveQuadTo(240f, 280f)
+            verticalLineToRelative(-40f)
+            horizontalLineToRelative(-80f)
+            verticalLineToRelative(160f)
+            horizontalLineToRelative(320f)
+            quadToRelative(33f, 0f, 56.5f, 23.5f)
+            reflectiveQuadTo(560f, 480f)
+            verticalLineToRelative(120f)
+            horizontalLineToRelative(40f)
+            quadToRelative(17f, 0f, 28.5f, 11.5f)
+            reflectiveQuadTo(640f, 640f)
+            verticalLineToRelative(240f)
+            quadToRelative(0f, 17f, -11.5f, 28.5f)
+            reflectiveQuadTo(600f, 920f)
+            close()
+            moveTo(480f, 840f)
+            horizontalLineToRelative(80f)
+            verticalLineToRelative(-160f)
+            horizontalLineToRelative(-80f)
+            verticalLineToRelative(160f)
+            close()
+            moveTo(320f, 240f)
+            horizontalLineToRelative(400f)
+            verticalLineToRelative(-80f)
+            lineTo(320f, 160f)
+            verticalLineToRelative(80f)
+            close()
+            moveTo(480f, 840f)
+            horizontalLineToRelative(80f)
+            horizontalLineToRelative(-80f)
+            close()
+            moveTo(320f, 240f)
+            verticalLineToRelative(-80f)
+            verticalLineToRelative(80f)
+            close()
+        }
+    }.build()
+}

@@ -9,7 +9,7 @@ plugins {
 android {
     val supportedAbi = arrayOf("armeabi-v7a", "arm64-v8a", "x86_64")
 
-    namespace = "com.t8rin.imagetoolbox"
+    namespace = "com.template.compose"
 
     defaultConfig {
         vectorDrawables.useSupportLibrary = true
@@ -34,7 +34,7 @@ android {
         debug {
             applicationIdSuffix = ".debug"
             resValue("string", "app_launcher_name", "Image Toolbox DEBUG")
-            resValue("string", "file_provider", "com.t8rin.imagetoolbox.fileprovider.debug")
+            resValue("string", "file_provider", "com.template.compose.fileprovider.debug")
         }
         release {
             isMinifyEnabled = true
@@ -44,7 +44,7 @@ android {
                 "proguard-rules.pro"
             )
             resValue("string", "app_launcher_name", "Image Toolbox")
-            resValue("string", "file_provider", "com.t8rin.imagetoolbox.fileprovider")
+            resValue("string", "file_provider", "com.template.compose.fileprovider")
         }
         create("benchmark") {
             initWith(buildTypes.getByName("release"))

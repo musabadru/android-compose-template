@@ -4,7 +4,7 @@ plugins {
     alias(libs.plugins.image.toolbox.hilt)
 }
 
-android.namespace = "com.t8rin.imagetoolbox.core.data"
+android.namespace = "com.template.compose.core.data"
 
 dependencies {
     api(libs.coil)

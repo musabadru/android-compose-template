@@ -1,0 +1,170 @@
+
+package com.template.compose.feature.settings.presentation.components
+
+import androidx.compose.foundation.border
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.lazy.staggeredgrid.LazyVerticalStaggeredGrid
+import androidx.compose.foundation.lazy.staggeredgrid.StaggeredGridCells
+import androidx.compose.foundation.lazy.staggeredgrid.items
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Shape
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.unit.dp
+import com.t8rin.dynamic.theme.ColorBlindType
+import com.template.compose.core.resources.Icons
+import com.template.compose.core.resources.R
+import com.template.compose.core.resources.icons.MiniEdit
+import com.template.compose.core.resources.icons.RadioButtonChecked
+import com.template.compose.core.resources.icons.RadioButtonUnchecked
+import com.template.compose.core.resources.icons.Visibility
+import com.template.compose.core.resources.utils.animation.animateColorAsState
+import com.template.compose.core.settings.presentation.provider.LocalSettingsState
+import com.template.compose.core.ui.theme.takeColorFromScheme
+import com.template.compose.core.ui.utils.provider.SafeLocalContainerColor
+import com.template.compose.core.ui.widget.enhanced.EnhancedButton
+import com.template.compose.core.ui.widget.enhanced.EnhancedModalBottomSheet
+import com.template.compose.core.ui.widget.enhanced.enhancedFlingBehavior
+import com.template.compose.core.ui.widget.modifier.ShapeDefaults
+import com.template.compose.core.ui.widget.preferences.PreferenceItem
+import com.template.compose.core.ui.widget.text.TitleItem
+
+@Composable
+fun ColorBlindSchemeSettingItem(
+    onValueChange: (Int?) -> Unit,
+    shape: Shape = ShapeDefaults.top,
+    modifier: Modifier = Modifier
+        .fillMaxWidth()
+        .padding(horizontal = 8.dp)
+) {
+    val settingsState = LocalSettingsState.current
+    var isShowSheet by rememberSaveable { mutableStateOf(false) }
+
+    PreferenceItem(
+        shape = shape,
+        onClick = { isShowSheet = true },
+        title = stringResource(R.string.color_blind_scheme),
+        subtitle = settingsState.colorBlindType?.localizedTitle
+            ?: stringResource(R.string.disabled),
+        startIcon = Icons.Outlined.Visibility,
+        endIcon = Icons.Rounded.MiniEdit,
+        modifier = modifier
+    )
+
+    EnhancedModalBottomSheet(
+        visible = isShowSheet,
+        onDismiss = {
+            isShowSheet = false
+        },
+        title = {
+            TitleItem(
+                text = stringResource(R.string.color_blind_scheme),
+                icon = Icons.Rounded.Visibility
+            )
+        },
+        confirmButton = {
+            EnhancedButton(
+                onClick = { isShowSheet = false }
+            ) {
+                Text(text = stringResource(R.string.close))
+            }
+        },
+    ) {
+        val entries = remember {
+            listOf(null) + ColorBlindType.entries
+        }
+        LazyVerticalStaggeredGrid(
+            columns = StaggeredGridCells.Adaptive(250.dp),
+            contentPadding = PaddingValues(16.dp),
+            verticalItemSpacing = 8.dp,
+            horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally),
+            flingBehavior = enhancedFlingBehavior()
+        ) {
+            items(entries) { type ->
+                ColorBlindTypeSelectionItem(
+                    type = type,
+                    onClick = {
+                        onValueChange(type?.ordinal)
+                    }
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun ColorBlindTypeSelectionItem(
+    type: ColorBlindType?,
+    onClick: () -> Unit
+) {
+    val settingsState = LocalSettingsState.current
+    val selected = settingsState.colorBlindType == type
+
+    PreferenceItem(
+        onClick = onClick,
+        title = type?.localizedTitle ?: stringResource(R.string.not_use_color_blind_scheme),
+        subtitle = type?.localizedDescription
+            ?: stringResource(R.string.not_use_color_blind_scheme_sub),
+        containerColor = takeColorFromScheme {
+            if (selected) secondaryContainer
+            else SafeLocalContainerColor
+        },
+        modifier = Modifier
+            .fillMaxWidth()
+            .border(
+                width = settingsState.borderWidth,
+                color = animateColorAsState(
+                    if (selected) MaterialTheme.colorScheme
+                        .onSecondaryContainer
+                        .copy(alpha = 0.5f)
+                    else Color.Transparent
+                ).value,
+                shape = ShapeDefaults.default
+            ),
+        endIcon = if (selected) {
+            Icons.Rounded.RadioButtonChecked
+        } else Icons.Rounded.RadioButtonUnchecked
+    )
+}
+
+private val ColorBlindType.localizedTitle: String
+    @Composable
+    get() = stringResource(
+        when (this) {
+            ColorBlindType.Protanomaly -> R.string.protonomaly
+            ColorBlindType.Deuteranomaly -> R.string.deutaromaly
+            ColorBlindType.Tritanomaly -> R.string.tritonomaly
+            ColorBlindType.Protanopia -> R.string.protanopia
+            ColorBlindType.Deuteranopia -> R.string.deuteranopia
+            ColorBlindType.Tritanopia -> R.string.tritanopia
+            ColorBlindType.Achromatomaly -> R.string.achromatomaly
+            ColorBlindType.Achromatopsia -> R.string.achromatopsia
+        }
+    )
+
+private val ColorBlindType.localizedDescription: String
+    @Composable
+    get() = stringResource(
+        when (this) {
+            ColorBlindType.Protanomaly -> R.string.protanomaly_sub
+            ColorBlindType.Deuteranomaly -> R.string.deuteranomaly_sub
+            ColorBlindType.Tritanomaly -> R.string.tritanomaly_sub
+            ColorBlindType.Protanopia -> R.string.protanopia_sub
+            ColorBlindType.Deuteranopia -> R.string.deuteranopia_sub
+            ColorBlindType.Tritanopia -> R.string.tritanopia_sub
+            ColorBlindType.Achromatomaly -> R.string.achromatomaly_sub
+            ColorBlindType.Achromatopsia -> R.string.achromatopsia_sub
+        }
+    )

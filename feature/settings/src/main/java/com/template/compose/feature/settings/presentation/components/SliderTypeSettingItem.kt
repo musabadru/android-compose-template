@@ -1,0 +1,158 @@
+
+package com.template.compose.feature.settings.presentation.components
+
+import androidx.compose.foundation.border
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Shape
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.unit.dp
+import com.template.compose.core.resources.Icons
+import com.template.compose.core.resources.R
+import com.template.compose.core.resources.icons.Android
+import com.template.compose.core.resources.icons.AutoAwesome
+import com.template.compose.core.resources.icons.HyperOS
+import com.template.compose.core.resources.icons.MaterialDesign
+import com.template.compose.core.resources.icons.MiniEdit
+import com.template.compose.core.resources.icons.RadioButtonChecked
+import com.template.compose.core.resources.icons.RadioButtonUnchecked
+import com.template.compose.core.resources.icons.Slider
+import com.template.compose.core.resources.utils.animation.animateColorAsState
+import com.template.compose.core.settings.domain.model.SliderType
+import com.template.compose.core.settings.presentation.provider.LocalSettingsState
+import com.template.compose.core.ui.theme.takeColorFromScheme
+import com.template.compose.core.ui.utils.provider.SafeLocalContainerColor
+import com.template.compose.core.ui.widget.enhanced.EnhancedButton
+import com.template.compose.core.ui.widget.enhanced.EnhancedModalBottomSheet
+import com.template.compose.core.ui.widget.enhanced.enhancedVerticalScroll
+import com.template.compose.core.ui.widget.modifier.ShapeDefaults
+import com.template.compose.core.ui.widget.preferences.PreferenceItem
+import com.template.compose.core.ui.widget.text.TitleItem
+
+@Composable
+fun SliderTypeSettingItem(
+    onValueChange: (SliderType) -> Unit,
+    shape: Shape = ShapeDefaults.center,
+    modifier: Modifier = Modifier.padding(horizontal = 8.dp)
+) {
+    val settingsState = LocalSettingsState.current
+
+    var showSheet by rememberSaveable {
+        mutableStateOf(false)
+    }
+
+    PreferenceItem(
+        modifier = modifier,
+        title = stringResource(id = R.string.slider_type),
+        startIcon = Icons.Rounded.Slider,
+        subtitle = settingsState.sliderType.title,
+        onClick = {
+            showSheet = true
+        },
+        shape = shape,
+        endIcon = Icons.Rounded.MiniEdit
+    )
+
+    EnhancedModalBottomSheet(
+        visible = showSheet,
+        onDismiss = { showSheet = it },
+        title = {
+            TitleItem(
+                text = stringResource(id = R.string.slider_type),
+                icon = Icons.Rounded.Slider
+            )
+        },
+        confirmButton = {
+            EnhancedButton(
+                onClick = {
+                    showSheet = false
+                },
+                containerColor = MaterialTheme.colorScheme.secondaryContainer
+            ) {
+                Text(stringResource(R.string.close))
+            }
+        }
+    ) {
+        Column(
+            verticalArrangement = Arrangement.spacedBy(4.dp),
+            modifier = Modifier
+                .enhancedVerticalScroll(rememberScrollState())
+                .padding(8.dp)
+        ) {
+            val entries = remember {
+                SliderType.entries
+            }
+
+            entries.forEachIndexed { index, type ->
+                val selected = type == settingsState.sliderType
+                PreferenceItem(
+                    onClick = { onValueChange(type) },
+                    title = type.title,
+                    subtitle = type.subtitle,
+                    containerColor = takeColorFromScheme {
+                        if (selected) secondaryContainer
+                        else SafeLocalContainerColor
+                    },
+                    shape = ShapeDefaults.byIndex(index, entries.size),
+                    startIcon = type.icon,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .border(
+                            width = settingsState.borderWidth,
+                            color = animateColorAsState(
+                                if (selected) MaterialTheme.colorScheme
+                                    .onSecondaryContainer
+                                    .copy(alpha = 0.5f)
+                                else Color.Transparent
+                            ).value,
+                            shape = ShapeDefaults.byIndex(index, entries.size)
+                        ),
+                    endIcon = if (selected) {
+                        Icons.Rounded.RadioButtonChecked
+                    } else Icons.Rounded.RadioButtonUnchecked
+                )
+            }
+        }
+    }
+}
+
+private val SliderType.title: String
+    @Composable
+    get() = when (this) {
+        SliderType.Fancy -> stringResource(R.string.fancy)
+        SliderType.Material -> stringResource(R.string.material_2)
+        SliderType.MaterialYou -> stringResource(R.string.material_you)
+        SliderType.HyperOS -> stringResource(R.string.hyper_os)
+    }
+
+private val SliderType.subtitle: String
+    @Composable
+    get() = when (this) {
+        SliderType.Fancy -> stringResource(R.string.fancy_sub)
+        SliderType.Material -> stringResource(R.string.material_2_sub)
+        SliderType.MaterialYou -> stringResource(R.string.material_you_slider_sub)
+        SliderType.HyperOS -> stringResource(R.string.hyper_os_sub)
+    }
+
+
+private val SliderType.icon: ImageVector
+    get() = when (this) {
+        SliderType.Fancy -> Icons.Rounded.AutoAwesome
+        SliderType.Material -> Icons.Rounded.Android
+        SliderType.MaterialYou -> Icons.Outlined.MaterialDesign
+        SliderType.HyperOS -> Icons.Outlined.HyperOS
+    }

@@ -1,0 +1,80 @@
+
+package com.template.compose.feature.settings.presentation.components
+
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.tween
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.remember
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Shape
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.unit.dp
+import com.template.compose.core.resources.Icons
+import com.template.compose.core.resources.R
+import com.template.compose.core.resources.icons.MobileShare
+import com.template.compose.core.ui.theme.mixedContainer
+import com.template.compose.core.ui.theme.onMixedContainer
+import com.template.compose.core.ui.utils.animation.springySpec
+import com.template.compose.core.ui.widget.enhanced.EnhancedCircularProgressIndicator
+import com.template.compose.core.ui.widget.modifier.ShapeDefaults
+import com.template.compose.core.ui.widget.preferences.PreferenceItemOverload
+import kotlinx.coroutines.delay
+
+@Composable
+fun SendLogsSettingItem(
+    onClick: () -> Unit,
+    isSendingLogs: Boolean,
+    modifier: Modifier = Modifier.padding(horizontal = 8.dp),
+    shape: Shape = ShapeDefaults.center,
+    color: Color = MaterialTheme.colorScheme.mixedContainer.copy(0.9f),
+    contentColor: Color = MaterialTheme.colorScheme.onMixedContainer
+) {
+    val progressAnimatable = remember { Animatable(if (isSendingLogs) 1f else 0f) }
+    val progress = progressAnimatable.value
+
+    LaunchedEffect(isSendingLogs) {
+        delay(400)
+        if (isSendingLogs) {
+            progressAnimatable.animateTo(
+                targetValue = 1f,
+                animationSpec = springySpec()
+            )
+        } else {
+            progressAnimatable.animateTo(
+                targetValue = 0f,
+                animationSpec = tween(200)
+            )
+        }
+    }
+
+    PreferenceItemOverload(
+        contentColor = contentColor,
+        shape = shape,
+        onClick = onClick,
+        startIcon = {
+            Icon(
+                imageVector = Icons.Outlined.MobileShare,
+                contentDescription = null
+            )
+        },
+        title = stringResource(R.string.send_logs),
+        subtitle = stringResource(R.string.send_logs_sub),
+        containerColor = color,
+        modifier = modifier,
+        endIcon = if (progress > 0f) {
+            {
+                EnhancedCircularProgressIndicator(
+                    modifier = Modifier.size(24.dp * progress),
+                    trackColor = MaterialTheme.colorScheme.primary.copy(0.2f),
+                    strokeWidth = 3.dp
+                )
+            }
+        } else null
+    )
+}

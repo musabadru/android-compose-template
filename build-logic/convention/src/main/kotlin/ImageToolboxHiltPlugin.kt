@@ -1,7 +1,7 @@
 
-import com.t8rin.imagetoolbox.implementation
-import com.t8rin.imagetoolbox.ksp
-import com.t8rin.imagetoolbox.libs
+import com.template.compose.implementation
+import com.template.compose.ksp
+import com.template.compose.libs
 import org.gradle.api.Plugin
 import org.gradle.api.Project
 import org.gradle.kotlin.dsl.apply

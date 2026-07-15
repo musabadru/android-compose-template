@@ -62,7 +62,7 @@ import androidx.core.graphics.get
 import com.t8rin.gesture.observePointersCountWithOffset
 import com.t8rin.gesture.pointerMotionEvents
 import com.t8rin.image.ImageWithConstraints
-import com.t8rin.imagetoolbox.core.resources.utils.animation.animateColorAsState
+import com.template.compose.core.resources.utils.animation.animateColorAsState
 import kotlinx.coroutines.delay
 import net.engawapg.lib.zoomable.ZoomState
 import net.engawapg.lib.zoomable.ZoomableDefaults.defaultZoomOnDoubleTap

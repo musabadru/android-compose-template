@@ -21,7 +21,7 @@ import androidx.core.view.ViewCompat
 import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.WindowInsetsControllerCompat
-import com.t8rin.imagetoolbox.core.resources.utils.compositeOverSafe
+import com.template.compose.core.resources.utils.compositeOverSafe
 
 
 @Stable

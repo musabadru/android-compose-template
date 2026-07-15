@@ -1,0 +1,95 @@
+
+package com.template.compose.feature.settings.presentation.components
+
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import com.template.compose.core.resources.Icons
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Shape
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.unit.dp
+import com.template.compose.core.domain.model.HashingType
+import com.template.compose.core.domain.utils.safeCast
+import com.template.compose.core.resources.R
+import com.template.compose.core.resources.icons.HashTag
+import com.template.compose.core.settings.domain.model.FilenameBehavior
+import com.template.compose.core.settings.presentation.provider.LocalSettingsState
+import com.template.compose.core.ui.widget.controls.selection.DataSelector
+import com.template.compose.core.ui.widget.modifier.ShapeDefaults
+import com.template.compose.core.ui.widget.preferences.PreferenceRowSwitch
+import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.flow.drop
+
+@Composable
+fun ChecksumAsFilenameSettingItem(
+    onValueChange: (HashingType?) -> Unit,
+    shape: Shape = ShapeDefaults.center,
+    modifier: Modifier = Modifier.padding(horizontal = 8.dp)
+) {
+    val settingsState = LocalSettingsState.current
+    var checkedState by remember {
+        mutableStateOf(settingsState.filenameBehavior is FilenameBehavior.Checksum)
+    }
+    LaunchedEffect(onValueChange, settingsState) {
+        snapshotFlow { checkedState }
+            .drop(1)
+            .collectLatest {
+                onValueChange(
+                    if (it) {
+                        settingsState.filenameBehavior.safeCast<FilenameBehavior.Checksum>()?.hashingType
+                            ?: HashingType.entries.first()
+                    } else {
+                        null
+                    }
+                )
+            }
+    }
+
+    PreferenceRowSwitch(
+        shape = shape,
+        modifier = modifier,
+        enabled = settingsState.filenameBehavior is FilenameBehavior.None || settingsState.filenameBehavior is FilenameBehavior.Checksum,
+        onClick = {
+            checkedState = it
+        },
+        title = stringResource(R.string.checksum_as_filename),
+        subtitle = stringResource(R.string.checksum_as_filename_sub),
+        checked = checkedState,
+        startIcon = Icons.Rounded.HashTag,
+        additionalContent = {
+            AnimatedVisibility(
+                visible = checkedState,
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                DataSelector(
+                    modifier = Modifier
+                        .padding(top = 16.dp),
+                    value = settingsState.filenameBehavior.safeCast<FilenameBehavior.Checksum>()?.hashingType
+                        ?: HashingType.entries.first(),
+                    onValueChange = onValueChange,
+                    entries = HashingType.entries,
+                    containerColor = MaterialTheme.colorScheme.surfaceContainerLowest,
+                    shape = shape,
+                    title = stringResource(R.string.algorithms),
+                    titleIcon = null,
+                    badgeContent = {
+                        Text(HashingType.entries.size.toString())
+                    },
+                    itemContentText = {
+                        it.name
+                    }
+                )
+            }
+        }
+    )
+}

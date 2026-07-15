@@ -1,0 +1,421 @@
+
+package com.template.compose.feature.root.presentation.screenLogic
+
+import android.content.Intent
+import android.net.Uri
+import androidx.compose.runtime.MutableState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import com.arkivanov.decompose.ComponentContext
+import com.arkivanov.decompose.childContext
+import com.arkivanov.decompose.router.stack.ChildStack
+import com.arkivanov.decompose.router.stack.StackNavigation
+import com.arkivanov.decompose.router.stack.childStack
+import com.arkivanov.decompose.router.stack.items
+import com.arkivanov.decompose.router.stack.navigate
+import com.arkivanov.decompose.router.stack.pop
+import com.arkivanov.decompose.router.stack.pushNew
+import com.arkivanov.decompose.value.MutableValue
+import com.arkivanov.decompose.value.Value
+import com.template.compose.core.data.saving.FileControllerEventEmitter
+import com.template.compose.core.domain.APP_CHANGELOG
+import com.template.compose.core.domain.coroutines.DispatchersHolder
+import com.template.compose.core.domain.history.AppHistoryRepository
+import com.template.compose.core.domain.model.ExtraDataType
+import com.template.compose.core.domain.model.ImageModel
+import com.template.compose.core.domain.model.PerformanceClass
+import com.template.compose.core.domain.remote.AnalyticsManager
+import com.template.compose.core.domain.resource.ResourceManager
+import com.template.compose.core.domain.utils.smartJob
+import com.template.compose.core.resources.Icons
+import com.template.compose.core.resources.R
+import com.template.compose.core.resources.icons.DownloadOff
+import com.template.compose.core.resources.icons.Error
+import com.template.compose.core.settings.domain.AutoCacheCleanupUseCase
+import com.template.compose.core.settings.domain.SettingsManager
+import com.template.compose.core.settings.domain.model.SettingsState
+import com.template.compose.core.ui.utils.BaseComponent
+import com.template.compose.core.ui.utils.helper.AppToastHost
+import com.template.compose.core.ui.utils.helper.handleDeeplinks
+import com.template.compose.core.ui.utils.navigation.Screen
+import com.template.compose.core.ui.utils.state.update
+import com.template.compose.core.ui.widget.other.ToastDuration
+import com.template.compose.core.utils.isNeedUpdate
+import com.template.compose.core.utils.makeLog
+import com.template.compose.core.utils.parseChangelog
+import com.template.compose.core.utils.toImageModel
+import com.template.compose.feature.root.presentation.components.navigation.ChildProvider
+import com.template.compose.feature.root.presentation.components.navigation.NavigationChild
+import com.template.compose.feature.root.presentation.components.utils.BackEventObserver
+import com.template.compose.feature.settings.presentation.screenLogic.SettingsComponent
+import dagger.assisted.Assisted
+import dagger.assisted.AssistedFactory
+import dagger.assisted.AssistedInject
+import io.ktor.client.HttpClient
+import io.ktor.client.request.get
+import io.ktor.client.statement.bodyAsChannel
+import io.ktor.utils.io.jvm.javaio.toInputStream
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.launchIn
+import kotlinx.coroutines.flow.onEach
+import kotlinx.coroutines.flow.receiveAsFlow
+import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.withContext
+
+class RootComponent @AssistedInject internal constructor(
+    @Assisted componentContext: ComponentContext,
+    private val settingsManager: SettingsManager,
+    private val childProvider: ChildProvider,
+    private val analyticsManager: AnalyticsManager,
+    private val client: HttpClient,
+    private val appHistoryRepository: AppHistoryRepository,
+    private val autoCacheCleanupUseCase: AutoCacheCleanupUseCase,
+    dispatchersHolder: DispatchersHolder,
+    settingsComponentFactory: SettingsComponent.Factory,
+    resourceManager: ResourceManager,
+    fileControllerEventEmitter: FileControllerEventEmitter
+) : BaseComponent(dispatchersHolder, componentContext),
+    ResourceManager by resourceManager,
+    FileControllerEventEmitter by fileControllerEventEmitter {
+
+    private var updatesJob: Job? by smartJob()
+
+    private val _backupRestoredEvents: Channel<Boolean> = Channel(Channel.BUFFERED)
+    val backupRestoredEvents: Flow<Boolean> = _backupRestoredEvents.receiveAsFlow()
+
+    private val _isUpdateAvailable: MutableValue<Boolean> = MutableValue(false)
+    val isUpdateAvailable: Value<Boolean> = _isUpdateAvailable
+
+    private val _concealBackdropChannel: Channel<Boolean> = Channel(Channel.BUFFERED)
+    val concealBackdropFlow: Flow<Boolean> = _concealBackdropChannel.receiveAsFlow()
+
+    val settingsComponent = settingsComponentFactory(
+        componentContext = childContext("rootSettings"),
+        onTryGetUpdate = ::tryGetUpdate,
+        onNavigate = ::navigateTo,
+        isUpdateAvailable = isUpdateAvailable,
+        onGoBack = {
+            _concealBackdropChannel.trySend(true)
+        },
+        initialSearchQuery = ""
+    )
+
+    private val _settingsState = mutableStateOf(SettingsState.Default)
+    val settingsState: SettingsState by _settingsState
+
+    private val navController = StackNavigation<Screen>()
+
+    internal val childStack: Value<ChildStack<Screen, NavigationChild>> by lazy {
+        childStack(
+            source = navController,
+            initialConfiguration = Screen.Main,
+            serializer = Screen.serializer(),
+            handleBackButton = true,
+            childFactory = { screen, context ->
+                with(childProvider) {
+                    createChild(
+                        config = screen,
+                        componentContext = context
+                    )
+                }
+            }
+        )
+    }
+
+    private val _uris = mutableStateOf<List<Uri>?>(null)
+    val uris by _uris
+
+    private val _extraDataType = mutableStateOf<ExtraDataType?>(null)
+    val extraDataType: ExtraDataType? by _extraDataType
+
+    private val _showSelectDialog = mutableStateOf(false)
+    val showSelectDialog by _showSelectDialog
+
+    private val _showUpdateDialog = mutableStateOf(false)
+    val showUpdateDialog by _showUpdateDialog
+
+    private val _isUpdateCancelled = mutableStateOf(false)
+
+    private val _shouldShowExitDialog = mutableStateOf(true)
+    val shouldShowDialog by _shouldShowExitDialog
+
+    private val _showGithubReviewDialog = mutableStateOf(false)
+    val showGithubReviewDialog by _showGithubReviewDialog
+
+    private val _showTelegramGroupDialog = mutableStateOf(false)
+    val showTelegramGroupDialog by _showTelegramGroupDialog
+
+    private val _tag = mutableStateOf("")
+    val tag by _tag
+
+    private val _changelog = mutableStateOf("")
+    val changelog by _changelog
+
+    init {
+        runBlocking {
+            _settingsState.value = settingsManager.getSettingsState().also {
+                autoCacheCleanupUseCase.clearCacheIfNeeded(it)
+            }
+        }
+        settingsManager
+            .settingsState
+            .onEach { state ->
+                _showTelegramGroupDialog.update {
+                    state.appOpenCount % 6 == 0 && state.appOpenCount != 0 && !state.isTelegramGroupOpened
+                }
+                _settingsState.value = state
+            }
+            .launchIn(componentScope)
+
+        if (settingsState.screenList.size != Screen.entries.size) {
+            componentScope.launch {
+                val currentList = settingsState.screenList
+                val neededList = Screen.entries.filter { it.id !in currentList }.map { it.id }
+                settingsManager.setScreenOrder(
+                    (currentList + neededList).joinToString("/")
+                )
+            }
+        }
+    }
+
+    fun toggleShowUpdateDialog() {
+        componentScope.launch {
+            settingsManager.toggleShowUpdateDialogOnStartup()
+        }
+    }
+
+    fun setPresets(newPresets: List<Int>) {
+        componentScope.launch {
+            settingsManager.setPresets(newPresets)
+        }
+    }
+
+    fun cancelledUpdate(showAgain: Boolean = false) {
+        if (!showAgain) _isUpdateCancelled.value = true
+        _showUpdateDialog.value = false
+    }
+
+    fun tryGetUpdate(
+        isNewRequest: Boolean = false,
+        onNoUpdates: (() -> Unit)? = {
+            AppToastHost.showToast(
+                icon = Icons.Rounded.DownloadOff,
+                message = getString(R.string.no_updates)
+            )
+        }
+    ) {
+        if (settingsState.appOpenCount < 2 && !isNewRequest) return
+        val isInstalledFromMarket = settingsManager.isInstalledFromPlayStore()
+
+        val showDialog = settingsState.showUpdateDialogOnStartup
+        if (isInstalledFromMarket) {
+            if (showDialog) {
+                _showUpdateDialog.value = isNewRequest
+            }
+        } else {
+            if (!_isUpdateCancelled.value || isNewRequest) {
+                updatesJob = componentScope.launch {
+                    checkForUpdates(
+                        showDialog = showDialog,
+                        onNoUpdates = onNoUpdates ?: {}
+                    )
+                }
+            }
+        }
+    }
+
+    private suspend fun checkForUpdates(
+        showDialog: Boolean,
+        onNoUpdates: () -> Unit
+    ) = withContext(defaultDispatcher) {
+        "start updates check".makeLog("checkForUpdates")
+        runCatching {
+            val (tag, changelog) = client
+                .get(APP_CHANGELOG).bodyAsChannel().toInputStream()
+                .use { it.parseChangelog() }
+
+            _tag.update { tag }
+            _changelog.update { changelog }
+
+            val isNeedUpdate = isNeedUpdate(
+                updateName = tag,
+                allowBetas = settingsState.allowBetas
+            ).makeLog("checkForUpdates") { "isNeedUpdate = $it" }
+
+            if (isNeedUpdate) {
+                _isUpdateAvailable.value = true
+                _showUpdateDialog.value = showDialog
+            } else {
+                onNoUpdates()
+            }
+        }.onFailure {
+            it.makeLog("checkForUpdates")
+            onNoUpdates()
+        }
+    }
+
+    fun hideSelectDialog() {
+        _showSelectDialog.value = false
+        _uris.update { null }
+    }
+
+    fun updateUris(uris: List<Uri>) {
+        _uris.value = uris
+
+        if (uris.isNotEmpty() || extraDataType != null) {
+            _showSelectDialog.value = true
+        }
+    }
+
+    fun updateExtraDataType(type: ExtraDataType?) {
+        type.makeLog("updateExtraDataType")
+
+        if (type is ExtraDataType.Backup) {
+            componentScope.launch {
+                settingsManager.restoreFromBackupFile(
+                    backupFileUri = type.uri.trim(),
+                    onSuccess = {
+                        _backupRestoredEvents.trySend(true)
+                    },
+                    onFailure = { throwable ->
+                        AppToastHost.showToast(
+                            message = getString(
+                                R.string.smth_went_wrong,
+                                throwable.localizedMessage ?: ""
+                            ),
+                            icon = Icons.Outlined.Error,
+                            duration = ToastDuration.Long
+                        )
+                        _backupRestoredEvents.trySend(false)
+                    }
+                )
+            }
+            return
+        }
+
+        _extraDataType.update { null }
+        _extraDataType.update { type }
+    }
+
+    fun cancelShowingExitDialog() {
+        _shouldShowExitDialog.update { false }
+    }
+
+    fun toggleAllowBetas() {
+        componentScope.launch {
+            settingsManager.toggleAllowBetas()
+        }
+    }
+
+    fun onWantGithubReview() {
+        _showGithubReviewDialog.update { true }
+    }
+
+    fun hideReviewDialog() {
+        _showGithubReviewDialog.update { false }
+    }
+
+    fun hideTelegramGroupDialog() {
+        _showTelegramGroupDialog.update { false }
+    }
+
+    fun adjustPerformance(performanceClass: PerformanceClass) {
+        componentScope.launch {
+            settingsManager.adjustPerformance(performanceClass)
+        }
+    }
+
+    fun registerDonateDialogOpen() {
+        componentScope.launch {
+            settingsManager.registerDonateDialogOpen()
+        }
+    }
+
+    fun notShowDonateDialogAgain() {
+        componentScope.launch {
+            settingsManager.setNotShowDonateDialogAgain()
+        }
+    }
+
+    fun registerTelegramGroupOpen() {
+        componentScope.launch {
+            settingsManager.registerTelegramGroupOpen()
+        }
+    }
+
+    fun navigateTo(screen: Screen) {
+        componentScope.launch {
+            delay(100)
+            screen.saveToHistory().simpleName.makeLog("Navigator")
+                .also(analyticsManager::registerScreenOpen)
+            navController.pushNew(screen)
+            hideSelectDialog()
+        }
+    }
+
+    fun navigateToNew(screen: Screen) {
+        if (childStack.items.lastOrNull()?.configuration != Screen.Main) {
+            navigateBack()
+        }
+        screen.saveToHistory().simpleName.makeLog("Navigator")
+            .also(analyticsManager::registerScreenOpen)
+        navController.pushNew(screen)
+    }
+
+    private val backEventsObservers: MutableList<BackEventObserver> = mutableListOf()
+
+    fun navigateBack() {
+        val closedScreen = childStack.items.lastOrNull()?.configuration
+        backEventsObservers.forEach { observer ->
+            observer.onBack(closedScreen)
+        }
+        hideSelectDialog()
+        "Pop ${closedScreen?.simpleName}".makeLog("Navigator")
+        navController.pop()
+    }
+
+    fun addBackEventsObserver(
+        observer: BackEventObserver
+    ) {
+        backEventsObservers.add(observer)
+    }
+
+    fun removeBackEventsObserver(
+        observer: BackEventObserver
+    ) {
+        backEventsObservers.remove(observer)
+    }
+
+    fun handleDeeplinks(intent: Intent?) {
+        intent.handleDeeplinks(
+            onStart = ::hideSelectDialog,
+            onHasExtraDataType = ::updateExtraDataType,
+            onColdStart = ::cancelShowingExitDialog,
+            onGetUris = ::updateUris,
+            onNavigate = ::navigateTo,
+            isHasUris = !uris.isNullOrEmpty(),
+            onWantGithubReview = ::onWantGithubReview,
+            isOpenEditInsteadOfPreview = settingsState.openEditInsteadOfPreview
+        )
+    }
+
+    private fun Screen.saveToHistory() = apply {
+        if (id < 0) return@apply
+
+        componentScope.launch {
+            appHistoryRepository.pushLastTool(id)
+        }
+    }
+
+
+    @AssistedFactory
+    fun interface Factory {
+        operator fun invoke(
+            componentContext: ComponentContext
+        ): RootComponent
+    }
+
+}

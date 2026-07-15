@@ -1,0 +1,129 @@
+
+package com.template.compose.feature.settings.presentation.components.additional
+
+import android.content.Intent
+import androidx.activity.compose.LocalActivity
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalUriHandler
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.unit.dp
+import androidx.core.net.toUri
+import com.template.compose.core.domain.AUTHOR_EMAIL
+import com.template.compose.core.domain.AUTHOR_GITHUB
+import com.template.compose.core.domain.AUTHOR_TELEGRAM
+import com.template.compose.core.resources.Icons
+import com.template.compose.core.resources.R
+import com.template.compose.core.resources.icons.AlternateEmail
+import com.template.compose.core.resources.icons.Forum
+import com.template.compose.core.resources.icons.Github
+import com.template.compose.core.resources.icons.Link
+import com.template.compose.core.resources.icons.Telegram
+import com.template.compose.core.settings.presentation.provider.LocalSettingsState
+import com.template.compose.core.ui.theme.blend
+import com.template.compose.core.ui.utils.helper.ContextUtils.shareText
+import com.template.compose.core.ui.widget.enhanced.EnhancedButton
+import com.template.compose.core.ui.widget.enhanced.EnhancedModalBottomSheet
+import com.template.compose.core.ui.widget.enhanced.enhancedVerticalScroll
+import com.template.compose.core.ui.widget.icon_shape.LocalIconShapeContainerColor
+import com.template.compose.core.ui.widget.icon_shape.LocalIconShapeContentColor
+import com.template.compose.core.ui.widget.modifier.ShapeDefaults
+import com.template.compose.core.ui.widget.preferences.PreferenceItem
+import com.template.compose.core.ui.widget.text.AutoSizeText
+import com.template.compose.core.ui.widget.text.TitleItem
+import com.template.compose.core.utils.appContext
+
+@Composable
+fun AuthorLinksSheet(
+    visible: Boolean,
+    onDismiss: () -> Unit
+) {
+    EnhancedModalBottomSheet(
+        visible = visible,
+        onDismiss = {
+            if (!it) onDismiss()
+        },
+        title = {
+            TitleItem(
+                text = stringResource(R.string.app_developer_nick),
+                icon = Icons.Rounded.Forum
+            )
+        },
+        confirmButton = {
+            EnhancedButton(
+                containerColor = MaterialTheme.colorScheme.secondaryContainer,
+                onClick = onDismiss,
+            ) {
+                AutoSizeText(stringResource(R.string.close))
+            }
+        },
+        sheetContent = {
+            val activity = LocalActivity.current
+            val linkHandler = LocalUriHandler.current
+            val settingsState = LocalSettingsState.current
+
+            Column(Modifier.enhancedVerticalScroll(rememberScrollState())) {
+                Spacer(Modifier.height(16.dp))
+                CompositionLocalProvider(
+                    LocalIconShapeContentColor provides MaterialTheme.colorScheme.onTertiaryContainer,
+                    LocalIconShapeContainerColor provides MaterialTheme.colorScheme.tertiaryContainer.blend(
+                        color = MaterialTheme.colorScheme.tertiary,
+                        fraction = if (settingsState.isNightMode) 0.2f else 0.1f
+                    )
+                ) {
+                    PreferenceItem(
+                        containerColor = MaterialTheme.colorScheme.tertiaryContainer,
+                        onClick = {
+                            linkHandler.openUri(AUTHOR_TELEGRAM)
+                        },
+                        endIcon = Icons.Rounded.Link,
+                        shape = ShapeDefaults.top,
+                        title = stringResource(R.string.telegram),
+                        startIcon = Icons.Rounded.Telegram,
+                        subtitle = stringResource(R.string.app_developer_nick),
+                        overrideIconShapeContentColor = true
+                    )
+                }
+                Spacer(Modifier.height(4.dp))
+                PreferenceItem(
+                    containerColor = MaterialTheme.colorScheme.secondaryContainer,
+                    onClick = {
+                        runCatching {
+                            activity!!.startActivity(
+                                Intent(Intent.ACTION_SENDTO).apply {
+                                    data = "mailto:$AUTHOR_EMAIL".toUri()
+                                }
+                            )
+                        }.onFailure {
+                            appContext.shareText(AUTHOR_EMAIL)
+                        }
+                    },
+                    shape = ShapeDefaults.center,
+                    endIcon = Icons.Rounded.Link,
+                    title = stringResource(R.string.email),
+                    startIcon = Icons.Rounded.AlternateEmail,
+                    subtitle = AUTHOR_EMAIL
+                )
+                Spacer(Modifier.height(4.dp))
+                PreferenceItem(
+                    containerColor = MaterialTheme.colorScheme.primaryContainer,
+                    onClick = {
+                        linkHandler.openUri(AUTHOR_GITHUB)
+                    },
+                    endIcon = Icons.Rounded.Link,
+                    shape = ShapeDefaults.bottom,
+                    title = stringResource(R.string.github),
+                    startIcon = Icons.Rounded.Github,
+                    subtitle = stringResource(R.string.app_developer_nick)
+                )
+                Spacer(Modifier.height(16.dp))
+            }
+        }
+    )
+}

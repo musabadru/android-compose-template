@@ -5,7 +5,7 @@ plugins {
     alias(libs.plugins.image.toolbox.compose)
 }
 
-android.namespace = "com.t8rin.imagetoolbox.core.crash"
+android.namespace = "com.template.compose.core.crash"
 
 dependencies {
     implementation(projects.core.ui)
