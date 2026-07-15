@@ -20,7 +20,6 @@
 package com.t8rin.imagetoolbox.core.settings.presentation.model
 
 import androidx.compose.ui.graphics.vector.ImageVector
-import com.t8rin.imagetoolbox.core.domain.utils.Flavor
 import com.t8rin.imagetoolbox.core.resources.BuildConfig
 import com.t8rin.imagetoolbox.core.resources.Icons
 import com.t8rin.imagetoolbox.core.resources.R
@@ -49,7 +48,6 @@ import com.t8rin.imagetoolbox.core.resources.icons.ResponsiveLayout
 import com.t8rin.imagetoolbox.core.resources.icons.Routine
 import com.t8rin.imagetoolbox.core.resources.icons.Shadow
 import com.t8rin.imagetoolbox.core.resources.icons.SquareFoot
-import java.util.Locale
 
 sealed class SettingsGroup(
     val id: Int,
@@ -320,12 +318,8 @@ sealed class SettingsGroup(
         titleId = R.string.about_app,
         settingsList = listOfNotNull(
             Setting.CurrentVersionCode,
-            Setting.AppUsageStatistics,
-            Setting.AppLogs,
-            Setting.OpenSourceLicenses,
             Setting.HelpTranslate,
             Setting.IssueTracker,
-            Setting.FreeSoftwarePartner.takeIf { !Flavor.isFoss() && Locale.getDefault().language == "ru" },
             Setting.TelegramGroup,
             Setting.TelegramChannel,
             Setting.SourceCode,
@@ -444,7 +438,6 @@ sealed class SettingsGroup(
                 Storage,
                 ImageSource,
                 BackupRestore,
-                Firebase.takeIf { !Flavor.isFoss() },
                 Updates,
                 AboutApp
             )

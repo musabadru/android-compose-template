@@ -32,8 +32,7 @@ import org.jetbrains.kotlin.gradle.dsl.KotlinJvmProjectExtension
 import org.jetbrains.kotlin.gradle.tasks.KotlinCompile
 
 internal fun Project.configureKotlinAndroid(
-    commonExtension: CommonExtension,
-    createFlavors: Boolean = true
+    commonExtension: CommonExtension
 ) {
     commonExtension.apply {
         compileSdk = libs.versions.androidCompileSdk.get().toIntOrNull()
@@ -41,19 +40,6 @@ internal fun Project.configureKotlinAndroid(
 
         defaultConfig.apply {
             minSdk = libs.versions.androidMinSdk.get().toIntOrNull()
-        }
-
-        if (createFlavors) {
-            flavorDimensions += "app"
-
-            productFlavors.apply {
-                create("foss") {
-                    dimension = "app"
-                }
-                create("market") {
-                    dimension = "app"
-                }
-            }
         }
 
         compileOptions.apply {

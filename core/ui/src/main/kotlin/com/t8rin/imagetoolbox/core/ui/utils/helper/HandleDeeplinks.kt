@@ -25,7 +25,6 @@ import com.t8rin.imagetoolbox.core.domain.TEMPLATE_EXT
 import com.t8rin.imagetoolbox.core.domain.model.ExtraDataType
 import com.t8rin.imagetoolbox.core.resources.R
 import com.t8rin.imagetoolbox.core.resources.icons.Error
-import com.t8rin.imagetoolbox.core.ui.utils.helper.ContextUtils.getScreenExtra
 import com.t8rin.imagetoolbox.core.ui.utils.helper.ContextUtils.getScreenOpeningShortcut
 import com.t8rin.imagetoolbox.core.ui.utils.helper.IntentUtils.parcelable
 import com.t8rin.imagetoolbox.core.ui.utils.helper.IntentUtils.parcelableArrayList
@@ -84,7 +83,7 @@ fun Intent?.handleDeeplinks(
         when {
             data.isTemplate() -> onHasExtraDataType(ExtraDataType.Template(data.toString()))
 
-            data.isMarkupProject() -> onNavigate(Screen.MarkupLayers(data))
+            data.isMarkupProject() -> onGetUris(listOfNotNull(data))
 
             startsWithImage || hasExtraFormats || dataHasExtraFormats -> {
                 when (action) {
@@ -92,30 +91,15 @@ fun Intent?.handleDeeplinks(
                         val uris =
                             clipData?.clipList() ?: data?.let { listOf(it) } ?: return@runCatching
 
-                        if (isOpenEditInsteadOfPreview) {
-                            onGetUris(uris)
-                        } else {
-                            onNavigate(Screen.ImagePreview(uris))
-                        }
+                        onGetUris(uris)
                     }
 
                     Intent.ACTION_SEND -> {
                         intent.parcelable<Uri>(Intent.EXTRA_STREAM)?.let {
-                            when (intent.getScreenExtra()) {
-                                is Screen.PickColorFromImage -> onNavigate(
-                                    Screen.PickColorFromImage(
-                                        it
-                                    )
-                                )
-
-                                is Screen.PaletteTools -> onNavigate(Screen.PaletteTools(it))
-                                else -> {
-                                    if (type?.contains("gif") == true) {
-                                        onHasExtraDataType(ExtraDataType.Gif)
-                                    }
-                                    onGetUris(listOf(it))
-                                }
+                            if (type?.contains("gif") == true) {
+                                onHasExtraDataType(ExtraDataType.Gif)
                             }
+                            onGetUris(listOf(it))
                         }
                     }
 
@@ -176,18 +160,16 @@ fun Intent?.handleDeeplinks(
                                         onGetUris(it)
                                     }
 
-                                    else -> onNavigate(Screen.Zip(it))
+                                    else -> {
+                                        onHasExtraDataType(ExtraDataType.File)
+                                        onGetUris(it)
+                                    }
                                 }
                             }
                         }
 
                         Intent.ACTION_SEND -> {
                             intent.parcelable<Uri>(Intent.EXTRA_STREAM)?.let {
-                                if (it.isMarkupProject()) {
-                                    onNavigate(Screen.MarkupLayers(it))
-                                    return
-                                }
-
                                 if (it.isTemplate()) {
                                     onHasExtraDataType(ExtraDataType.Template(it.toString()))
                                     return
@@ -215,11 +197,6 @@ fun Intent?.handleDeeplinks(
                             if (uris.size == 1) {
                                 val uri = uris.first()
 
-                                if (uri.isMarkupProject()) {
-                                    onNavigate(Screen.MarkupLayers(uri))
-                                    return
-                                }
-
                                 if (uri.isTemplate()) {
                                     onHasExtraDataType(ExtraDataType.Template(uri.toString()))
                                     return
@@ -232,8 +209,7 @@ fun Intent?.handleDeeplinks(
 
                                 when {
                                     isPdf -> {
-                                        onNavigate(Screen.PdfTools.Preview(uri))
-                                        return
+                                        onHasExtraDataType(ExtraDataType.Pdf)
                                     }
 
                                     isAudio -> {
@@ -259,7 +235,8 @@ fun Intent?.handleDeeplinks(
                                     }
 
                                     else -> {
-                                        onNavigate(Screen.Zip(uris))
+                                        onHasExtraDataType(ExtraDataType.File)
+                                        onGetUris(uris)
                                     }
                                 }
                             } else {

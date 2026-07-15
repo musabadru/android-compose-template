@@ -30,8 +30,7 @@ android {
     defaultConfig {
         vectorDrawables.useSupportLibrary = true
 
-        //Maintained for compatibility with old version
-        applicationId = "ru.tech.imageresizershrinker"
+        applicationId = "com.template.compose"
 
         versionCode = libs.versions.versionCode.get().toIntOrNull()
         versionName = System.getenv("VERSION_NAME") ?: libs.versions.versionName.get()
@@ -45,20 +44,6 @@ android {
 
     androidResources {
         generateLocaleConfig = true
-    }
-
-    flavorDimensions += "app"
-
-    productFlavors {
-        create("foss") {
-            dimension = "app"
-            versionNameSuffix = "-foss"
-            extra.set("gmsEnabled", false)
-        }
-        create("market") {
-            dimension = "app"
-            extra.set("gmsEnabled", true)
-        }
     }
 
     buildTypes {
@@ -134,81 +119,10 @@ android {
 }
 
 base {
-    archivesName = "image-toolbox-${android.defaultConfig.versionName}"
-}
-
-aboutLibraries {
-    export.excludeFields.addAll("generated")
+    archivesName = "compose-template-${android.defaultConfig.versionName}"
 }
 
 dependencies {
     implementation(projects.feature.root)
     implementation(projects.feature.mediaPicker)
-    implementation(projects.feature.quickTiles)
-
-    implementation(projects.lib.opencvTools)
-    implementation(projects.lib.neuralTools)
-    implementation(projects.lib.collages)
-
-    implementation(libs.bouncycastle.pkix)
-    implementation(libs.bouncycastle.provider)
-    implementation(libs.pdfbox)
-
-    "marketImplementation"(libs.quickie.bundled)
-    "fossImplementation"(libs.quickie.foss)
-}
-
-dependencySubstitution {
-    substitute(
-        dependency = "com.caverock:androidsvg-aar:1.4",
-        using = "com.github.deckerst:androidsvg:cc9d59a88f"
-    )
-
-    listOf(
-        "org.bouncycastle:bcpkix",
-        "org.bouncycastle:bcprov",
-        "org.bouncycastle:bcutil"
-    ).forEach { dependency ->
-        substitute(
-            dependency = "${dependency}-jdk15to18",
-            using = "${dependency}-jdk18on:${libs.versions.bouncycastle}"
-        )
-    }
-}
-
-androidComponents {
-    beforeVariants(selector().all()) { variantBuilder ->
-        val flavorName = variantBuilder.productFlavors.firstOrNull()?.second.orEmpty()
-        val flavorCap = flavorName.replaceFirstChar(Char::uppercase)
-
-        val gmsEnabled = android.productFlavors
-            .findByName(flavorName)
-            ?.extra
-            ?.get("gmsEnabled") == true
-
-        tasks.configureEach {
-            val isTargetTask = listOf("GoogleServices", "Crashlytics").any { marker ->
-                name.contains(marker)
-            } && name.contains(flavorCap)
-
-            if (isTargetTask) {
-                enabled = gmsEnabled
-            }
-        }
-    }
-}
-
-fun Project.dependencySubstitution(action: DependencySubstitutions.() -> Unit) {
-    allprojects {
-        configurations.all {
-            resolutionStrategy.dependencySubstitution(action)
-        }
-    }
-}
-
-fun DependencySubstitutions.substitute(
-    dependency: String,
-    using: String
-) {
-    substitute(module(dependency)).using(module(using))
 }

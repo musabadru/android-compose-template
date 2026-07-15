@@ -66,8 +66,6 @@ dependencies {
     implementation(projects.core.domain)
     implementation(projects.core.resources)
 
-    implementation(projects.core.filters)
-
     implementation(projects.core.settings)
     implementation(projects.core.di)
     api(projects.core.utils)

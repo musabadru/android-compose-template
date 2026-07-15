@@ -23,7 +23,6 @@ import android.os.Build.MODEL
 import android.os.Build.VERSION.RELEASE
 import android.os.Build.VERSION.SDK_INT
 import androidx.appcompat.app.AppCompatDelegate
-import com.t8rin.imagetoolbox.core.resources.BuildConfig.FLAVOR
 import com.t8rin.imagetoolbox.core.resources.BuildConfig.VERSION_CODE
 import com.t8rin.imagetoolbox.core.ui.utils.helper.ContextUtils.getDisplayName
 import com.t8rin.imagetoolbox.core.utils.makeLog
@@ -44,7 +43,7 @@ data class DeviceInfo private constructor(
 
             val appVersion = "$AppVersion ($VERSION_CODE)"
 
-            val flavor = FLAVOR
+            val flavor = ""
 
             val locale = AppCompatDelegate.getApplicationLocales().getDisplayName()
 

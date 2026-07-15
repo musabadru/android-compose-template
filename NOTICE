@@ -1,0 +1,13 @@
+Compose Template
+Copyright 2026
+
+This project is derived from ImageToolbox (https://github.com/t8rin/ImageToolbox),
+Copyright (c) 2026 T8RIN (Malik Mukhametzyanov), licensed under the Apache License,
+Version 2.0.
+
+The architectural shell (theming, DI, navigation, DataStore-backed settings, CI) and
+four example feature modules (main, settings, media-picker, help, easter-egg) were kept
+and adapted from that project. All image-editing feature modules and image-processing
+libraries were removed.
+
+See LICENSE for the full text of the Apache License, Version 2.0.

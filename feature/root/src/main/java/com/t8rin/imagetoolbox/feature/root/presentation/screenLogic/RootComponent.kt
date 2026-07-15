@@ -42,12 +42,9 @@ import com.t8rin.imagetoolbox.core.domain.model.ImageModel
 import com.t8rin.imagetoolbox.core.domain.model.PerformanceClass
 import com.t8rin.imagetoolbox.core.domain.remote.AnalyticsManager
 import com.t8rin.imagetoolbox.core.domain.resource.ResourceManager
-import com.t8rin.imagetoolbox.core.domain.saving.FileController
 import com.t8rin.imagetoolbox.core.domain.utils.smartJob
-import com.t8rin.imagetoolbox.core.filters.domain.FilterParamsInteractor
 import com.t8rin.imagetoolbox.core.resources.Icons
 import com.t8rin.imagetoolbox.core.resources.R
-import com.t8rin.imagetoolbox.core.resources.icons.AutoFixHigh
 import com.t8rin.imagetoolbox.core.resources.icons.DownloadOff
 import com.t8rin.imagetoolbox.core.resources.icons.Error
 import com.t8rin.imagetoolbox.core.settings.domain.AutoCacheCleanupUseCase
@@ -90,8 +87,6 @@ class RootComponent @AssistedInject internal constructor(
     private val childProvider: ChildProvider,
     private val analyticsManager: AnalyticsManager,
     private val client: HttpClient,
-    private val filterParamsInteractor: FilterParamsInteractor,
-    private val fileController: FileController,
     private val appHistoryRepository: AppHistoryRepository,
     private val autoCacheCleanupUseCase: AutoCacheCleanupUseCase,
     dispatchersHolder: DispatchersHolder,
@@ -175,14 +170,6 @@ class RootComponent @AssistedInject internal constructor(
     private val _changelog = mutableStateOf("")
     val changelog by _changelog
 
-    private val _filterPreviewModel: MutableState<ImageModel> =
-        mutableStateOf(R.drawable.filter_preview_source.toImageModel())
-    val filterPreviewModel by _filterPreviewModel
-
-    private val _canSetDynamicFilterPreview: MutableState<Boolean> =
-        mutableStateOf(false)
-    val canSetDynamicFilterPreview by _canSetDynamicFilterPreview
-
     init {
         runBlocking {
             _settingsState.value = settingsManager.getSettingsState().also {
@@ -208,16 +195,6 @@ class RootComponent @AssistedInject internal constructor(
                 )
             }
         }
-
-        filterParamsInteractor
-            .getFilterPreviewModel().onEach { data ->
-                _filterPreviewModel.update { data }
-            }.launchIn(componentScope)
-
-        filterParamsInteractor
-            .getCanSetDynamicFilterPreview().onEach { value ->
-                _canSetDynamicFilterPreview.update { value }
-            }.launchIn(componentScope)
     }
 
     fun toggleShowUpdateDialog() {
@@ -335,30 +312,6 @@ class RootComponent @AssistedInject internal constructor(
             return
         }
 
-        if (type is ExtraDataType.Template) {
-            componentScope.launch {
-                val content = fileController.readBytes(type.uri).toString(Charsets.UTF_8)
-
-                if (filterParamsInteractor.isValidTemplateFilter(content)) {
-                    filterParamsInteractor.addTemplateFilterFromString(
-                        string = content,
-                        onSuccess = { filterName, filtersCount ->
-                            AppToastHost.showToast(
-                                message = getString(
-                                    R.string.added_filter_template,
-                                    filterName,
-                                    filtersCount
-                                ),
-                                icon = Icons.Outlined.AutoFixHigh
-                            )
-                        },
-                        onFailure = {}
-                    )
-                }
-            }
-            return
-        }
-
         _extraDataType.update { null }
         _extraDataType.update { type }
     }
@@ -415,20 +368,6 @@ class RootComponent @AssistedInject internal constructor(
             screen.saveToHistory().simpleName.makeLog("Navigator")
                 .also(analyticsManager::registerScreenOpen)
             navController.pushNew(screen)
-            hideSelectDialog()
-        }
-    }
-
-    fun replaceTo(screen: Screen) {
-        componentScope.launch {
-            delay(100)
-            screen.saveToHistory().simpleName.makeLog("Navigator")
-                .also(analyticsManager::registerScreenOpen)
-            navController.navigate(
-                transformer = { stack ->
-                    stack.dropLastWhile { it !is Screen.PdfTools && it !is Screen.Main } + screen
-                }
-            )
             hideSelectDialog()
         }
     }

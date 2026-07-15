@@ -620,12 +620,6 @@ sealed class Setting(
     )
 
     @Serializable
-    data object OpenSourceLicenses : Setting(
-        title = R.string.open_source_licenses,
-        subtitle = R.string.open_source_licenses_sub
-    )
-
-    @Serializable
     data object FastSettingsSide : Setting(
         title = R.string.fast_settings_side,
         subtitle = R.string.fast_settings_side_sub
@@ -647,18 +641,6 @@ sealed class Setting(
     data object SendLogs : Setting(
         title = R.string.send_logs,
         subtitle = R.string.send_logs_sub
-    )
-
-    @Serializable
-    data object AppLogs : Setting(
-        title = R.string.app_logs,
-        subtitle = R.string.app_logs_sub
-    )
-
-    @Serializable
-    data object AppUsageStatistics : Setting(
-        title = R.string.usage_statistics,
-        subtitle = R.string.usage_statistics_sub
     )
 
     @Serializable

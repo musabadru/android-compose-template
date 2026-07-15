@@ -58,12 +58,6 @@ android {
         }
     }
 
-    flavorDimensions += listOf("app")
-    productFlavors {
-        create("foss") { dimension = "app" }
-        create("market") { dimension = "app" }
-    }
-
     targetProjectPath = ":app"
     experimentalProperties["android.experimental.self-instrumenting"] = true
 }

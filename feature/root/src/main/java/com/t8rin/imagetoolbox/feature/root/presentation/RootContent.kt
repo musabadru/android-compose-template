@@ -35,8 +35,6 @@ fun RootContent(
 
     ImageToolboxCompositionLocals(
         settingsState = component.uiSettingsState(),
-        filterPreviewModel = component.filterPreviewModel,
-        canSetDynamicFilterPreview = component.canSetDynamicFilterPreview,
         currentScreen = stack.items.lastOrNull()?.configuration,
         onNavigate = component::navigateTo
     ) {

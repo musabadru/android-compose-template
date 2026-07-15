@@ -29,7 +29,7 @@ class BaselineProfileGenerator {
 
     @Test
     fun startup() = baselineProfileRule.collect(
-        packageName = "com.t8rin.imagetoolbox",
+        packageName = "com.template.compose",
         includeInStartupProfile = true,
         profileBlock = {
             startActivityAndWait()

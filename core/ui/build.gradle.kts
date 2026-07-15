@@ -76,8 +76,6 @@ dependencies {
     api(projects.lib.modalsheet)
     api(projects.lib.zoomable)
     api(projects.lib.snowfall)
-    implementation(projects.lib.cropper)
-    implementation(libs.toolbox.histogram)
 
     api(libs.reorderable)
 
@@ -89,25 +87,15 @@ dependencies {
     api(libs.fadingEdges)
     api(libs.scrollbar)
 
+    implementation(libs.toolbox.histogram)
+
     implementation(libs.datastore.preferences.android)
     implementation(libs.datastore.core.android)
     api(libs.material)
 
-    "marketImplementation"(platform(libs.firebase.bom))
-    "marketImplementation"(libs.firebase.crashlytics)
-    "marketImplementation"(libs.firebase.analytics)
-    "marketImplementation"(libs.review.ktx)
-    "marketImplementation"(libs.app.update)
-    "marketImplementation"(libs.app.update.ktx)
-
-    "marketImplementation"(libs.mlkit.document.scanner)
-    "fossImplementation"(projects.lib.documentscanner)
-
-    "marketImplementation"(libs.quickie.bundled)
-    "fossImplementation"(libs.quickie.foss)
-    implementation(libs.zxing.core)
-
-    implementation(projects.lib.qrose)
+    implementation(libs.review.ktx)
+    implementation(libs.app.update)
+    implementation(libs.app.update.ktx)
 
     implementation(libs.jsoup)
 

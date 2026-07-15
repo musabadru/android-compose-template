@@ -32,7 +32,6 @@ import com.t8rin.imagetoolbox.core.data.utils.safeConfig
 import com.t8rin.imagetoolbox.core.data.utils.toSoftware
 import com.t8rin.imagetoolbox.core.domain.coroutines.DispatchersHolder
 import com.t8rin.imagetoolbox.core.domain.image.ImageScaler
-import com.t8rin.imagetoolbox.core.domain.image.ImageTransformer
 import com.t8rin.imagetoolbox.core.domain.image.model.ImageScaleMode
 import com.t8rin.imagetoolbox.core.domain.image.model.ResizeAnchor
 import com.t8rin.imagetoolbox.core.domain.image.model.ResizeType
@@ -40,9 +39,6 @@ import com.t8rin.imagetoolbox.core.domain.image.model.ScaleColorSpace
 import com.t8rin.imagetoolbox.core.domain.model.IntegerSize
 import com.t8rin.imagetoolbox.core.domain.model.Position
 import com.t8rin.imagetoolbox.core.domain.utils.runSuspendCatching
-import com.t8rin.imagetoolbox.core.filters.domain.FilterProvider
-import com.t8rin.imagetoolbox.core.filters.domain.model.Filter
-import com.t8rin.imagetoolbox.core.filters.domain.model.createFilter
 import com.t8rin.imagetoolbox.core.settings.domain.SettingsProvider
 import com.t8rin.imagetoolbox.core.utils.makeLog
 import kotlinx.coroutines.withContext
@@ -54,8 +50,6 @@ import com.awxkee.aire.ScaleColorSpace as AireScaleColorSpace
 
 internal class AndroidImageScaler @Inject constructor(
     settingsProvider: SettingsProvider,
-    private val imageTransformer: ImageTransformer<Bitmap>,
-    private val filterProvider: FilterProvider<Bitmap>,
     dispatchersHolder: DispatchersHolder
 ) : DispatchersHolder by dispatchersHolder, ImageScaler<Bitmap> {
 
@@ -204,33 +198,24 @@ internal class AndroidImageScaler @Inject constructor(
             imageScaleMode = imageScaleMode
         )
 
-        val blurredBitmap = imageTransformer.transform(
-            image = drawImage.let { bitmap ->
-                val xScale: Float = targetWidth.toFloat() / originalWidth
-                val yScale: Float = targetHeight.toFloat() / originalHeight
-                val scale = xScale.coerceAtLeast(yScale)
-                createScaledBitmap(
-                    image = bitmap,
-                    width = (scale * originalWidth).toInt(),
-                    height = (scale * originalHeight).toInt(),
-                    imageScaleMode = imageScaleMode
-                )
-            },
-            transformations = listOf(
-                filterProvider.filterToTransformation(
-                    createFilter<Float, Filter.NativeStackBlur>(
-                        blurRadius.toFloat() / 1000 * max(targetWidth, targetHeight)
-                    )
-                )
+        val blurredBitmap = drawImage.let { bitmap ->
+            val xScale: Float = targetWidth.toFloat() / originalWidth
+            val yScale: Float = targetHeight.toFloat() / originalHeight
+            val scale = xScale.coerceAtLeast(yScale)
+            createScaledBitmap(
+                image = bitmap,
+                width = (scale * originalWidth).toInt(),
+                height = (scale * originalHeight).toInt(),
+                imageScaleMode = imageScaleMode
             )
-        )
+        }
 
         createBitmap(targetWidth, targetHeight, drawImage.safeConfig).apply { setHasAlpha(true) }
             .applyCanvas {
                 drawColor(Color.TRANSPARENT, PorterDuff.Mode.CLEAR)
                 canvasColor?.let {
                     drawColor(it)
-                } ?: blurredBitmap?.let {
+                } ?: blurredBitmap.let {
                     drawBitmap(
                         bitmap = blurredBitmap,
                         position = Position.Center
@@ -284,26 +269,17 @@ internal class AndroidImageScaler @Inject constructor(
         )
 
         val blurredBitmap = if (canvasColor == null) {
-            imageTransformer.transform(
-                image = drawImage.let { bitmap ->
-                    val xScale: Float = targetWidth.toFloat() / originalWidth
-                    val yScale: Float = targetHeight.toFloat() / originalHeight
-                    val scale = xScale.coerceAtLeast(yScale)
-                    createScaledBitmap(
-                        image = bitmap,
-                        width = (scale * originalWidth).toInt(),
-                        height = (scale * originalHeight).toInt(),
-                        imageScaleMode = imageScaleMode
-                    )
-                },
-                transformations = listOf(
-                    filterProvider.filterToTransformation(
-                        createFilter<Float, Filter.NativeStackBlur>(
-                            blurRadius.toFloat() / 1000 * max(targetWidth, targetHeight)
-                        )
-                    )
+            drawImage.let { bitmap ->
+                val xScale: Float = targetWidth.toFloat() / originalWidth
+                val yScale: Float = targetHeight.toFloat() / originalHeight
+                val scale = xScale.coerceAtLeast(yScale)
+                createScaledBitmap(
+                    image = bitmap,
+                    width = (scale * originalWidth).toInt(),
+                    height = (scale * originalHeight).toInt(),
+                    imageScaleMode = imageScaleMode
                 )
-            )
+            }
         } else null
 
         createBitmap(targetWidth, targetHeight, drawImage.safeConfig).apply { setHasAlpha(true) }

@@ -18,14 +18,7 @@
 package com.t8rin.imagetoolbox.app.presentation.components
 
 import com.t8rin.imagetoolbox.app.presentation.components.functions.attachLogWriter
-import com.t8rin.imagetoolbox.app.presentation.components.functions.initCollages
-import com.t8rin.imagetoolbox.app.presentation.components.functions.initColorNames
-import com.t8rin.imagetoolbox.app.presentation.components.functions.initNeuralTool
-import com.t8rin.imagetoolbox.app.presentation.components.functions.initOpenCV
-import com.t8rin.imagetoolbox.app.presentation.components.functions.initPdfBox
-import com.t8rin.imagetoolbox.app.presentation.components.functions.initQrScanner
 import com.t8rin.imagetoolbox.app.presentation.components.functions.injectBaseComponent
-import com.t8rin.imagetoolbox.app.presentation.components.functions.registerSecurityProviders
 import com.t8rin.imagetoolbox.app.presentation.components.functions.setupFlags
 import com.t8rin.imagetoolbox.app.presentation.components.utils.isMain
 import com.t8rin.imagetoolbox.core.crash.presentation.components.applyGlobalExceptionHandler
@@ -69,16 +62,9 @@ class ImageToolboxApplication : ComposeApplication() {
             setupFlags()
             initAppContext()
             initEmoji()
-            initOpenCV()
-            initNeuralTool()
-            initColorNames()
-            initQrScanner()
             attachLogWriter()
             applyGlobalExceptionHandler()
-            registerSecurityProviders()
-            initPdfBox()
             injectBaseComponent()
-            initCollages()
 
             isSetupCompleted = true
         }

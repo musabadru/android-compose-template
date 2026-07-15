@@ -22,7 +22,6 @@ import android.content.Intent
 import android.provider.MediaStore
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.toArgb
-import com.t8rin.imagetoolbox.core.domain.utils.Flavor
 import com.t8rin.imagetoolbox.core.resources.BuildConfig
 
 val AppActivityClass: Class<*> by lazy {
@@ -60,7 +59,6 @@ fun createMediaPickerIntent(
 
 val AppVersionPreRelease: String by lazy {
     BuildConfig.VERSION_NAME
-        .replace(BuildConfig.FLAVOR, "")
         .split("-")
         .takeIf { it.size > 1 }
         ?.drop(1)?.first()
@@ -68,15 +66,11 @@ val AppVersionPreRelease: String by lazy {
 }
 
 val AppVersionPreReleaseFlavored: String by lazy {
-    if (!Flavor.isFoss()) {
-        AppVersionPreRelease
-    } else {
-        "${BuildConfig.FLAVOR} $AppVersionPreRelease"
-    }.uppercase()
+    AppVersionPreRelease.uppercase()
 }
 
 val AppVersion: String by lazy {
-    BuildConfig.VERSION_NAME + if (Flavor.isFoss()) "-foss" else ""
+    BuildConfig.VERSION_NAME
 }
 
 const val ColorSchemeName = "scheme"

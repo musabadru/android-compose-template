@@ -45,19 +45,13 @@ class ImageToolboxApplicationPlugin : Plugin<Project> {
         with(target) {
             apply(plugin = "com.android.application")
             apply(plugin = "kotlin-parcelize")
-            apply(plugin = "com.google.gms.google-services")
-            apply(plugin = "com.google.firebase.crashlytics")
-            apply(plugin = "com.mikepenz.aboutlibraries.plugin.android")
             apply(plugin = "org.jetbrains.kotlin.plugin.compose")
             apply(plugin = "io.gitlab.arturbosch.detekt")
 
             configureDetekt(extensions.getByType<DetektExtension>())
 
             extensions.configure<ApplicationExtension> {
-                configureKotlinAndroid(
-                    commonExtension = this,
-                    createFlavors = false
-                )
+                configureKotlinAndroid(commonExtension = this)
                 defaultConfig.targetSdk = libs.versions.androidTargetSdk.get().toIntOrNull()
             }
 

@@ -95,22 +95,6 @@ internal fun SettingItem(
                 AuthorSettingItem()
             }
 
-            Setting.AppLogs -> {
-                AppLogsSettingItem(
-                    onClick = {
-                        component.onNavigate(Screen.AppLogs)
-                    }
-                )
-            }
-
-            Setting.AppUsageStatistics -> {
-                AppUsageStatisticsSettingItem(
-                    onClick = {
-                        component.onNavigate(Screen.UsageStatistics)
-                    }
-                )
-            }
-
             Setting.AutoCacheClear -> {
                 AutoCacheClearSettingItem(onClick = component::toggleClearCacheOnLaunch)
             }
@@ -592,14 +576,6 @@ internal fun SettingItem(
 
             Setting.CenterAlignDialogButtons -> {
                 CenterAlignDialogButtonsSettingItem(onClick = component::toggleIsCenterAlignDialogButtons)
-            }
-
-            Setting.OpenSourceLicenses -> {
-                OpenSourceLicensesSettingItem(
-                    onClick = {
-                        component.onNavigate(Screen.LibrariesInfo)
-                    }
-                )
             }
 
             Setting.FastSettingsSide -> {

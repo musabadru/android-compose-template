@@ -23,20 +23,6 @@
   public static final android.os.Parcelable$Creator CREATOR;
 }
 
--keep class * implements com.t8rin.imagetoolbox.core.filters.presentation.model.UiFilter
--keepclassmembers class * implements com.t8rin.imagetoolbox.core.filters.presentation.model.UiFilter {
-    <init>(...);
-}
--keep class * implements com.t8rin.imagetoolbox.core.filters.domain.model.Filter
--keepclassmembers class * implements com.t8rin.imagetoolbox.core.filters.domain.model.Filter {
-    <init>(...);
-}
--keepclassmembers class com.t8rin.imagetoolbox.core.filters.** {
-    <init>(...);
-}
--keep class com.t8rin.imagetoolbox.core.filters.**
--keep class com.t8rin.imagetoolbox.core.filters.*
-
 # Please add these rules to your existing keep rules in order to suppress warnings.
 # This is generated automatically by the Android Gradle plugin.
 -dontwarn org.bouncycastle.jsse.BCSSLParameters
@@ -72,25 +58,10 @@
     public java.lang.String name();
 }
 
--keep class ai.onnxruntime.** { *; }
-
--keep class com.google.firebase.crashlytics.** { *; }
--keep class com.google.firebase.analytics.** { *; }
--keep class androidx.pdf.** { *; }
--keepnames class androidx.pdf.** { *; }
-
 # Moshi reflective adapters need generic signatures in release.
 -keepattributes Signature
 -keepattributes *Annotation*
 -keep class kotlin.Metadata { *; }
-
--keep class com.t8rin.imagetoolbox.core.filters.domain.model.shader.** { *; }
--keep class  com.t8rin.imagetoolbox.core.filters.domain.model.shader.**
--keep class  com.t8rin.imagetoolbox.core.filters.domain.model.shader.*
-
--keep class com.t8rin.imagetoolbox.feature.markup_layers.data.project.** { *; }
--keep class  com.t8rin.imagetoolbox.feature.markup_layers.data.project.**
--keep class  com.t8rin.imagetoolbox.feature.markup_layers.data.project.*
 
 # Moshi reflects image export preset models when saving/loading presets.
 -keep class com.t8rin.imagetoolbox.core.domain.image.model.ImageExportProfiles { *; }
